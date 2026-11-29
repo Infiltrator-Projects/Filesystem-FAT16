@@ -668,7 +668,7 @@ static int guarded_common_probe(const IfsFsHostRuntimeV2 *host,
                         uint32_t *detected_variant)
 {
     if (detected_variant) *detected_variant=0u;
-    if (!v2_enter_volume(token)) return IFS_FS_BUSY;
+    if (!v2_enter_operation()) return IFS_FS_BUSY;
     return v2_leave_operation(common_probe(host,detected_variant));
 }
 
@@ -798,7 +798,7 @@ static int common_format(const IfsFsHostRuntimeV2 *host, uint32_t variant,
 static int guarded_common_format(const IfsFsHostRuntimeV2 *host, uint32_t variant,
                          const char *volume_label, uint32_t flags)
 {
-    if (!v2_enter_volume(context)) return IFS_FS_BUSY;
+    if (!v2_enter_operation()) return IFS_FS_BUSY;
     return v2_leave_operation(common_format(host,variant,volume_label,flags));
 }
 
@@ -1011,7 +1011,7 @@ static int guarded_common_mount(const IfsFsHostRuntimeV2 *host, void **context,
                         IfsFsVolumeInfoV2 *info)
 {
     if (context) *context=NULL;
-    if (!v2_enter_volume(context)) return IFS_FS_BUSY;
+    if (!v2_enter_operation()) return IFS_FS_BUSY;
     int rc=fat_begin_mount(host);
     return v2_leave_operation(rc==IFS_FS_OK?common_mount(host,context,info):rc);
 }
@@ -2072,7 +2072,7 @@ static int fat_metadata_get(void *ctx,const char *path,IfsFsMetadataV2 *out)
 {
     char p[4096];FILINFO info={0};int rc;
     if(!out || out->structure_bytes<sizeof(*out))return IFS_FS_INVALID;
-    if(!v2_enter_operation())return IFS_FS_BUSY;
+    if(!v2_enter_volume(ctx))return IFS_FS_BUSY;
     if(!common_session_valid(ctx))return v2_leave_operation(IFS_FS_INVALID);
     if((rc=common_path(path,p))!=IFS_FS_OK)return v2_leave_operation(rc);
     if(!p[3])return v2_leave_operation(IFS_FS_UNSUPPORTED);
@@ -2099,7 +2099,7 @@ static int fat_metadata_set(void *ctx,const char *path,const IfsFsMetadataV2 *in
         IFS_FS_METADATA_ACCESSED|IFS_FS_METADATA_ATTRIBUTES;
     if(!in || in->structure_bytes<sizeof(*in) || !in->mask)return IFS_FS_INVALID;
     if(in->mask&~supported)return IFS_FS_UNSUPPORTED;
-    if(!v2_enter_operation())return IFS_FS_BUSY;
+    if(!v2_enter_volume(ctx))return IFS_FS_BUSY;
     if(!common_session_valid(ctx))return v2_leave_operation(IFS_FS_INVALID);
     if(handle_count)return v2_leave_operation(IFS_FS_BUSY);
     if(!common_writable())return v2_leave_operation(IFS_FS_ACCESS);
