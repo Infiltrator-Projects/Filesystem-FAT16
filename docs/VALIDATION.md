@@ -65,3 +65,7 @@ volume with directory and regular-file links in 0xFFF0–0xFFF5. It checks
 mount, integrity, file and directory extent maps, allocation state, native
 relocation planning and persistent-handle payload reads at the boundary.
 Qualification is established by the exact-commit workflow, not this text.
+
+## Version 1.0.0 — qualified native scope
+
+The replacement model in tests/qualify_fat.c and rewritten independent canonical exchange and corruption oracle replace the retired monolithic test program. Firmware-loader and package integration gates remain separately mandatory. The namespace checker now uses a one-bit visitation map, demand-sized directory queue and bounded batched reads. On the same 71-directory fixture, peak additional host allocation fell from 94,291 to 50,450 bytes (46.5%); host reads fell from 204 to 198. Run 46252602057 established 200,000 model operations, eight independent concurrent mounts and 16,000 operations, 512/4096-byte host sectors, native media exchange and OVMF execution. The final replacement suite and exact merged revision must pass their own release gates. Supported FAT16 native semantics are unchanged; actual physical power-loss endurance, unusual OEM media beyond qualified fixtures and deployed BOOT/consumer integration remain separate. Release artifacts are the generic amd64 DEB and source-first native RUN, not a kernel driver or FUSE implementation.

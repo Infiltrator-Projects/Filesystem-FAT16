@@ -1,10 +1,9 @@
 %PDF-1.4
-%‚„œ”
 1 0 obj
 << /Type /Catalog /Pages 2 0 R >>
 endobj
 2 0 obj
-<< /Type /Pages /Kids [6 0 R 8 0 R 10 0 R 12 0 R 14 0 R 16 0 R 18 0 R 20 0 R 22 0 R 24 0 R 26 0 R 28 0 R] /Count 12 >>
+<< /Type /Pages /Count 13 /Kids [6 0 R 8 0 R 10 0 R 12 0 R 14 0 R 16 0 R 18 0 R 20 0 R 22 0 R 24 0 R 26 0 R 28 0 R 30 0 R] >>
 endobj
 3 0 obj
 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
@@ -19,7 +18,7 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 7 0 R >>
 endobj
 7 0 obj
-<< /Length 1334 >>
+<< /Length 1402 >>
 stream
 0.06 0.15 0.23 rg 0 768 595 74 re f
 1 1 1 rg BT /F2 10 Tf 43 811 Td (INFILTRATOR / FILESYSTEM ENGINEERING) Tj ET
@@ -36,14 +35,15 @@ BT /F2 22 Tf 43 784 Td (FAT16 - technical reference) Tj ET
 0.08 0.14 0.20 rg BT /F1 11 Tf 43 583 Td (9. Allocation, recovery and qualification) Tj ET
 0.08 0.14 0.20 rg BT /F1 11 Tf 43 567 Td (10. Implementation and qualification boundary) Tj ET
 0.08 0.14 0.20 rg BT /F1 11 Tf 43 551 Td (11. Historical patents and sources) Tj ET
-0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Historical development and engineering reference | 1) Tj ET
+0.08 0.14 0.20 rg BT /F1 11 Tf 43 535 Td (12. Version 1.0.0 - native qualification) Tj ET
+0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Version 1.0.0 | FAT16 | 1 / 13) Tj ET
 endstream
 endobj
 8 0 obj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 9 0 R >>
 endobj
 9 0 obj
-<< /Length 2007 >>
+<< /Length 1985 >>
 stream
 0.06 0.15 0.23 rg 0 768 595 74 re f
 1 1 1 rg BT /F2 10 Tf 43 811 Td (INFILTRATOR / FILESYSTEM ENGINEERING) Tj ET
@@ -62,14 +62,14 @@ BT /F2 22 Tf 43 784 Td (FAT16 - technical reference) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 556 Td (for FAT16B; 0x0E denotes LBA FAT16, introduced with Windows 95-era access. These) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 542 Td (are not new FAT entry widths. When geometry is valid, a modern FAT16 engine can) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 528 Td (interpret the original or later BPB; no blanket pre-DOS compatibility is implied.) Tj ET
-0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Historical development and engineering reference | 2) Tj ET
+0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Version 1.0.0 | FAT16 | 2 / 13) Tj ET
 endstream
 endobj
 10 0 obj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 11 0 R >>
 endobj
 11 0 obj
-<< /Length 2144 >>
+<< /Length 2122 >>
 stream
 0.06 0.15 0.23 rg 0 768 595 74 re f
 1 1 1 rg BT /F2 10 Tf 43 811 Td (INFILTRATOR / FILESYSTEM ENGINEERING) Tj ET
@@ -89,14 +89,14 @@ BT /F2 22 Tf 43 784 Td (FAT16 - technical reference) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 552 Td (file-length field is bounded at 4 GiB-1 but the volume may constrain files further.) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 538 Td (Historical FAT16+ proposals and NT/EDR-DOS large-cluster variants require separate) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 524 Td (qualification.) Tj ET
-0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Historical development and engineering reference | 3) Tj ET
+0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Version 1.0.0 | FAT16 | 3 / 13) Tj ET
 endstream
 endobj
 12 0 obj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 13 0 R >>
 endobj
 13 0 obj
-<< /Length 1977 >>
+<< /Length 1955 >>
 stream
 0.06 0.15 0.23 rg 0 768 595 74 re f
 1 1 1 rg BT /F2 10 Tf 43 811 Td (INFILTRATOR / FILESYSTEM ENGINEERING) Tj ET
@@ -115,14 +115,14 @@ BT /F2 22 Tf 43 784 Td (FAT16 - technical reference) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 566 Td (root slot is not a free data cluster. MBR type 0x04/0x06/0x0E does not override) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 552 Td (BPB-derived type. Preserve reserved bits and report disagreements among FAT) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 538 Td (copies. A 0xFFFF link is EOC, not cluster 65535.) Tj ET
-0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Historical development and engineering reference | 4) Tj ET
+0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Version 1.0.0 | FAT16 | 4 / 13) Tj ET
 endstream
 endobj
 14 0 obj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 15 0 R >>
 endobj
 15 0 obj
-<< /Length 1582 >>
+<< /Length 1560 >>
 stream
 0.06 0.15 0.23 rg 0 768 595 74 re f
 1 1 1 rg BT /F2 10 Tf 43 811 Td (INFILTRATOR / FILESYSTEM ENGINEERING) Tj ET
@@ -138,14 +138,14 @@ BT /F2 22 Tf 43 784 Td (FAT16 - technical reference) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 608 Td (at directory offset 0x14 as FAT32 high cluster bits. Root entries are fixed at) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 594 Td (format time; the following section derives the root region size. Validate FAT) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 580 Td (copies before reading/writing.) Tj ET
-0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Historical development and engineering reference | 5) Tj ET
+0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Version 1.0.0 | FAT16 | 5 / 13) Tj ET
 endstream
 endobj
 16 0 obj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 17 0 R >>
 endobj
 17 0 obj
-<< /Length 4020 >>
+<< /Length 3998 >>
 stream
 0.06 0.15 0.23 rg 0 768 595 74 re f
 1 1 1 rg BT /F2 10 Tf 43 811 Td (INFILTRATOR / FILESYSTEM ENGINEERING) Tj ET
@@ -181,14 +181,14 @@ BT /F2 22 Tf 43 784 Td (FAT16 - technical reference) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 310 Td (sector 289+98*4=681. The final partial region is not an extra allocatable) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 296 Td (cluster. The fixed root has at most 512 physical slots; long names use multiple) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 282 Td (slots, so root exhaustion can occur despite free data space.) Tj ET
-0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Historical development and engineering reference | 6) Tj ET
+0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Version 1.0.0 | FAT16 | 6 / 13) Tj ET
 endstream
 endobj
 18 0 obj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 19 0 R >>
 endobj
 19 0 obj
-<< /Length 2639 >>
+<< /Length 2617 >>
 stream
 0.06 0.15 0.23 rg 0 768 595 74 re f
 1 1 1 rg BT /F2 10 Tf 43 811 Td (INFILTRATOR / FILESYSTEM ENGINEERING) Tj ET
@@ -212,14 +212,14 @@ BT /F2 22 Tf 43 784 Td (FAT16 - technical reference) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 496 Td (granularity one day; modification 2s; create increments 10ms where supported. No) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 482 Td (stored timezone in classic FAT. Preserve unknown/reserved fields as applicable to) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 468 Td (explicit profiles.) Tj ET
-0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Historical development and engineering reference | 7) Tj ET
+0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Version 1.0.0 | FAT16 | 7 / 13) Tj ET
 endstream
 endobj
 20 0 obj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 21 0 R >>
 endobj
 21 0 obj
-<< /Length 2168 >>
+<< /Length 2146 >>
 stream
 0.06 0.15 0.23 rg 0 768 595 74 re f
 1 1 1 rg BT /F2 10 Tf 43 811 Td (INFILTRATOR / FILESYSTEM ENGINEERING) Tj ET
@@ -239,14 +239,14 @@ BT /F2 22 Tf 43 784 Td (FAT16 - technical reference) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 552 Td (implementation/OS-specific. Preserve associated LFN records through rename/delete) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 538 Td (and detect orphaned entries. Historical UCS-2 terminology differs from UTF-16) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 524 Td (surrogate handling. Short-case bits do not encode arbitrary mixed case.) Tj ET
-0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Historical development and engineering reference | 8) Tj ET
+0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Version 1.0.0 | FAT16 | 8 / 13) Tj ET
 endstream
 endobj
 22 0 obj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 23 0 R >>
 endobj
 23 0 obj
-<< /Length 2300 >>
+<< /Length 2278 >>
 stream
 0.06 0.15 0.23 rg 0 768 595 74 re f
 1 1 1 rg BT /F2 10 Tf 43 811 Td (INFILTRATOR / FILESYSTEM ENGINEERING) Tj ET
@@ -267,14 +267,14 @@ BT /F2 22 Tf 43 784 Td (FAT16 - technical reference) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 538 Td (profiles. FATX \(Xbox 2001\) uses incompatible boot and 64-byte directory records;) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 524 Td (Turbo FAT is a NetWare derivative. FAT+ draft \(2007\) is not baseline FAT16/32. Do) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 510 Td (not claim support or silently reformat any of these formats.) Tj ET
-0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Historical development and engineering reference | 9) Tj ET
+0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Version 1.0.0 | FAT16 | 9 / 13) Tj ET
 endstream
 endobj
 24 0 obj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 25 0 R >>
 endobj
 25 0 obj
-<< /Length 5166 >>
+<< /Length 5144 >>
 stream
 0.06 0.15 0.23 rg 0 768 595 74 re f
 1 1 1 rg BT /F2 10 Tf 43 811 Td (INFILTRATOR / FILESYSTEM ENGINEERING) Tj ET
@@ -320,14 +320,14 @@ BT /F2 22 Tf 43 784 Td (FAT16 - technical reference) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 152 Td (checker output. Distinguish bytes logically visible from allocation slack.) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 138 Td (Preserve native timestamps, name aliases, attributes and directory identity; do) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 124 Td (not repair a conflicting allocation by assuming the first claimant is correct.) Tj ET
-0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Historical development and engineering reference | 10) Tj ET
+0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Version 1.0.0 | FAT16 | 10 / 13) Tj ET
 endstream
 endobj
 26 0 obj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 27 0 R >>
 endobj
 27 0 obj
-<< /Length 2167 >>
+<< /Length 2145 >>
 stream
 0.06 0.15 0.23 rg 0 768 595 74 re f
 1 1 1 rg BT /F2 10 Tf 43 811 Td (INFILTRATOR / FILESYSTEM ENGINEERING) Tj ET
@@ -348,14 +348,14 @@ BT /F2 22 Tf 43 784 Td (FAT16 - technical reference) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 528 Td (evidence is not a current support claim.) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 504 Td (Historical source reference:) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 490 Td (https://github.com/Infiltrator-Projects/Filesystem-FAT16/tree/a7e9ace9877b .) Tj ET
-0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Historical development and engineering reference | 11) Tj ET
+0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Version 1.0.0 | FAT16 | 11 / 13) Tj ET
 endstream
 endobj
 28 0 obj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 29 0 R >>
 endobj
 29 0 obj
-<< /Length 2056 >>
+<< /Length 2034 >>
 stream
 0.06 0.15 0.23 rg 0 768 595 74 re f
 1 1 1 rg BT /F2 10 Tf 43 811 Td (INFILTRATOR / FILESYSTEM ENGINEERING) Tj ET
@@ -375,43 +375,74 @@ BT /F2 22 Tf 43 784 Td (FAT16 - technical reference) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 552 Td (; ECMA-107, 2nd edition, June 1995,) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 538 Td (https://ecma-international.org/publications-and-standards/standards/ecma-107/ .) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 524 Td (Historical nonstandard profiles are not normative for the Microsoft EFI format.) Tj ET
-0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Historical development and engineering reference | 12) Tj ET
+0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Version 1.0.0 | FAT16 | 12 / 13) Tj ET
+endstream
+endobj
+30 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents 31 0 R >>
+endobj
+31 0 obj
+<< /Length 2048 >>
+stream
+0.06 0.15 0.23 rg 0 768 595 74 re f
+1 1 1 rg BT /F2 10 Tf 43 811 Td (INFILTRATOR / FILESYSTEM ENGINEERING) Tj ET
+BT /F2 22 Tf 43 784 Td (FAT16 - technical reference) Tj ET
+0.08 0.14 0.20 rg BT /F2 14 Tf 43 736 Td (12. Version 1.0.0 - native qualification) Tj ET
+0.08 0.14 0.20 rg BT /F3 10 Tf 43 711 Td (One-bit visitation, demand-sized directory work queues and bounded batched) Tj ET
+0.08 0.14 0.20 rg BT /F3 10 Tf 43 697 Td (directory reads preserve native namespace, allocation and recovery semantics.) Tj ET
+0.08 0.14 0.20 rg BT /F2 14 Tf 43 671 Td (Measured resource use) Tj ET
+0.08 0.14 0.20 rg BT /F3 10 Tf 43 646 Td (71-directory integrity check: peak additional host allocation 94,291 to 50,450) Tj ET
+0.08 0.14 0.20 rg BT /F3 10 Tf 43 632 Td (bytes \(46.5% less\). Host reads 204 to 198.) Tj ET
+0.08 0.14 0.20 rg BT /F2 14 Tf 43 606 Td (Independent acceptance) Tj ET
+0.08 0.14 0.20 rg BT /F3 10 Tf 43 581 Td (Run 46252602057: 200,000 seeded model operations; eight independent volumes and) Tj ET
+0.08 0.14 0.20 rg BT /F3 10 Tf 43 567 Td (16,000 concurrent operations; both host sector sizes; native exchange and OVMF.) Tj ET
+0.08 0.14 0.20 rg BT /F3 10 Tf 43 553 Td (The exact final merged revision must pass all release gates.) Tj ET
+0.08 0.14 0.20 rg BT /F3 10 Tf 43 527 Td (Fresh independent raw FAT and namespace model, maintenance, repair and canonical) Tj ET
+0.08 0.14 0.20 rg BT /F3 10 Tf 43 513 Td (dosfstools/mtools corruption and exchange. Separate firmware and packaging) Tj ET
+0.08 0.14 0.20 rg BT /F3 10 Tf 43 499 Td (gates.) Tj ET
+0.08 0.14 0.20 rg BT /F2 14 Tf 43 473 Td (Scope) Tj ET
+0.08 0.14 0.20 rg BT /F3 10 Tf 43 448 Td (Native FAT16 supported profiles only. Physical power loss, unqualified OEM) Tj ET
+0.08 0.14 0.20 rg BT /F3 10 Tf 43 434 Td (variants and actual consumer deployment remain separate. Generic amd64 DEB and) Tj ET
+0.08 0.14 0.20 rg BT /F3 10 Tf 43 420 Td (source-first native RUN; no production kernel or FUSE path.) Tj ET
+0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Version 1.0.0 | FAT16 | 13 / 13) Tj ET
 endstream
 endobj
 xref
-0 30
+0 32
 0000000000 65535 f 
-0000000015 00000 n 
-0000000064 00000 n 
-0000000198 00000 n 
-0000000268 00000 n 
-0000000343 00000 n 
-0000000411 00000 n 
-0000000557 00000 n 
-0000001942 00000 n 
-0000002088 00000 n 
-0000004146 00000 n 
-0000004294 00000 n 
-0000006490 00000 n 
-0000006638 00000 n 
-0000008667 00000 n 
-0000008815 00000 n 
-0000010449 00000 n 
-0000010597 00000 n 
-0000014669 00000 n 
-0000014817 00000 n 
-0000017508 00000 n 
-0000017656 00000 n 
-0000019876 00000 n 
-0000020024 00000 n 
-0000022376 00000 n 
-0000022524 00000 n 
-0000027742 00000 n 
-0000027890 00000 n 
-0000030109 00000 n 
-0000030257 00000 n 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000199 00000 n 
+0000000269 00000 n 
+0000000344 00000 n 
+0000000412 00000 n 
+0000000558 00000 n 
+0000002011 00000 n 
+0000002157 00000 n 
+0000004193 00000 n 
+0000004341 00000 n 
+0000006515 00000 n 
+0000006663 00000 n 
+0000008670 00000 n 
+0000008818 00000 n 
+0000010430 00000 n 
+0000010578 00000 n 
+0000014628 00000 n 
+0000014776 00000 n 
+0000017445 00000 n 
+0000017593 00000 n 
+0000019791 00000 n 
+0000019939 00000 n 
+0000022269 00000 n 
+0000022417 00000 n 
+0000027613 00000 n 
+0000027761 00000 n 
+0000029958 00000 n 
+0000030106 00000 n 
+0000032192 00000 n 
+0000032340 00000 n 
 trailer
-<< /Size 30 /Root 1 0 R >>
+<< /Size 32 /Root 1 0 R >>
 startxref
-32365
+34440
 %%EOF
