@@ -425,7 +425,10 @@ static int preview_matches_format(void)
 #if IFS_FATFS_ONLY == 12
     return clusters>0u && clusters<4085u;
 #else
-    return clusters>=4085u && clusters<65525u;
+    /* Do not create the two geometries that Windows fastfat can
+     * misclassify as FAT12. Still recognize existing specification-valid
+     * 4085/4086-cluster FAT16 media on mount. */
+    return clusters>=4087u && clusters<65525u;
 #endif
 }
 static int format_volume(const IfsFatfsIo *io,uint32_t cluster_bytes,const char *label)
