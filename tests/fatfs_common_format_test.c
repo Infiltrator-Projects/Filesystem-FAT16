@@ -291,6 +291,9 @@ int main(int argc,char **argv)
 
     if(vol->format(&io,12u,NULL,0u)!=IFS_FS_UNSUPPORTED || disk.writes)
         return fail("foreign format must not write");
+    if(vol->format(&io,16u,"BAD:LABEL",0u)!=IFS_FS_INVALID ||
+       vol->format(&io,16u,"0123456789AB",0u)!=IFS_FS_INVALID || disk.writes)
+        return fail("invalid format label must not write");
     io.logical_sector_bytes=256u;
     if(vol->format(&io,16u,NULL,0u)!=IFS_FS_INVALID || disk.writes)
         return fail("invalid sector size must not write");
@@ -308,7 +311,7 @@ int main(int argc,char **argv)
         if(!prefix)return fail("short V2 host allocation for formatting");
         memcpy(prefix,&io,IFS_FS_HOST_V2_BASE_BYTES);
         prefix->structure_bytes=IFS_FS_HOST_V2_BASE_BYTES;
-        if(vol->format(prefix,16u,NULL,0u)!=IFS_FS_OK || !disk.writes ||
+        if(vol->format(prefix,16u,"FORMAT TEST",0u)!=IFS_FS_OK || !disk.writes ||
            fs->probe(prefix,&variant)!=IFS_FS_OK || variant!=16u)
             return fail("short V2 host format and probe");
         free(prefix);
@@ -336,6 +339,14 @@ int main(int argc,char **argv)
     if(fs->mount(&clock_io,&session,&info)!=IFS_FS_OK || !session ||
        info.variant!=16u || info.free_bytes>info.total_bytes)
         return fail("mount formatted FAT16 image");
+    {
+        char label[64];uint32_t bytes=0u;unsigned char boot[512];
+        if(vol->label(session,label,sizeof(label),&bytes)!=IFS_FS_OK ||
+           bytes!=11u || strcmp(label,"FORMAT TEST") ||
+           pread(disk.fd,boot,sizeof boot,0)!=(ssize_t)sizeof boot ||
+           memcmp(boot+43,"FORMAT TEST",11u))
+            return fail("format-time label in root and boot sector");
+    }
     if (fs->create(session,"/CLOCK.TXT",IFS_FS_ENTRY_FILE)!=IFS_FS_OK ||
         fs->write(session,"/CLOCK.TXT",0u,"x",1u)!=IFS_FS_OK ||
         vol->sync(session)!=IFS_FS_OK || check_clock_entry(&disk)!=0 ||
