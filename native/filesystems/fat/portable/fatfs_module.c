@@ -1181,7 +1181,7 @@ static int v2_set_label(void *mounted,const char *label)
  * Scratch ownership is supplied by Common V2; no persistent writes,
  * kernel filesystem operations or external checkers are involved. */
 typedef struct {
-    FIL table;
+    uint8_t *fat;
     uint8_t *owned;
     uint32_t *queue;
     uint32_t queued;
@@ -1211,7 +1211,7 @@ static int check_chain(FatCheckV2 *c,uint32_t first,uint64_t wanted,int director
             ++c->errors;return IFS_FS_CORRUPT;
         }
         c->owned[cluster/8u]|=(uint8_t)(1u<<(cluster%8u));
-        DWORD next=ifs_fatfs_native_next_cluster(&c->table,cluster);
+        DWORD next=check_le16(c->fat+(size_t)cluster*2u);
         if(next==UINT32_MAX)return IFS_FS_IO_ERROR;
         if(next>=0xfff8u && next<=0xffffu) {
             if(!directory && (uint64_t)n+1u!=wanted){
@@ -1266,7 +1266,7 @@ static int check_directory(FatCheckV2 *c,uint32_t first,uint64_t unit)
                 if(rc!=IFS_FS_OK)return rc;
             }
         }
-        DWORD next=ifs_fatfs_native_next_cluster(&c->table,cluster);
+        DWORD next=check_le16(c->fat+(size_t)cluster*2u);
         if(next==UINT32_MAX)return IFS_FS_IO_ERROR;
         if(next>=0xfff8u && next<=0xffffu)return IFS_FS_OK;
         if(next<2u || next>=volume.n_fatent || next>=0xfff0u)
@@ -1318,7 +1318,7 @@ static int check_mirrors(FatCheckV2 *c)
     return IFS_FS_OK;
 }
 
-static int check_volume(void *context,uint32_t flags,uint64_t *errors,int mirrors)
+static int check_volume(void *context,uint32_t flags,uint64_t *errors,int mirrors,uint32_t copy)
 {
     if(!errors)return IFS_FS_INVALID;
     *errors=0u;
@@ -1331,11 +1331,18 @@ static int check_volume(void *context,uint32_t flags,uint64_t *errors,int mirror
     if(queue_bytes>SIZE_MAX)return IFS_FS_NO_MEMORY;
     const size_t bitmap=(size_t)(((uint64_t)volume.n_fatent+7u)/8u);
     FatCheckV2 c={0};
-    c.table.obj.fs=&volume;
+    if(copy>=volume.n_fats || (uint64_t)volume.n_fatent*2u>(uint64_t)volume.fsize*device.sector_bytes)return IFS_FS_CORRUPT;
+    const uint32_t fat_bytes=volume.n_fatent*2u;
+    c.fat=h->allocate(h->context,fat_bytes);
     c.owned=h->allocate(h->context,bitmap);
     c.queue=h->allocate(h->context,(size_t)queue_bytes);
     int rc=IFS_FS_NO_MEMORY;
-    if(!c.owned || !c.queue)goto done;
+    if(!c.fat || !c.owned || !c.queue)goto done;
+    rc=ifs_fs_host_read_bytes_v2(h,((uint64_t)volume.fatbase+(uint64_t)copy*volume.fsize)*device.sector_bytes,c.fat,fat_bytes);
+    if(rc!=IFS_FS_OK)goto done;
+    uint8_t boot[4096];
+    if(disk_read(0,boot,volume.volbase,1u)!=RES_OK){rc=IFS_FS_IO_ERROR;goto done;}
+    if(c.fat[0]!=boot[21] || c.fat[1]!=0xffu || (check_le16(c.fat+2)|0xc000u)<0xfff8u)++c.errors;
     memset(c.owned,0,bitmap);
     if(mirrors) {
         rc=check_mirrors(&c);
@@ -1349,7 +1356,7 @@ static int check_volume(void *context,uint32_t flags,uint64_t *errors,int mirror
     }
     for(uint32_t cluster=2u;cluster<volume.n_fatent;++cluster) {
         if(check_cancelled()){rc=IFS_FS_BUSY;goto done;}
-        const DWORD next=ifs_fatfs_native_next_cluster(&c.table,cluster);
+        const DWORD next=check_le16(c.fat+(size_t)cluster*2u);
         if(next==UINT32_MAX){rc=IFS_FS_IO_ERROR;goto done;}
         /* Bad clusters and reserved markers are not orphan file data. */
         if(next && !(next>=0xfff0u && next<=0xfff7u) &&
@@ -1357,6 +1364,7 @@ static int check_volume(void *context,uint32_t flags,uint64_t *errors,int mirror
     }
     rc=IFS_FS_OK;
 done:
+    if(c.fat)h->release(h->context,c.fat);
     if(c.owned)h->release(h->context,c.owned);
     if(c.queue)h->release(h->context,c.queue);
     if(rc==IFS_FS_OK)*errors=c.errors;
@@ -1364,13 +1372,12 @@ done:
 }
 static int common_v2_check(void *context,uint32_t flags,uint64_t *errors)
 {
-    return check_volume(context,flags,errors,1);
+    return check_volume(context,flags,errors,1,0u);
 }
 
-/* Repair only redundant allocation entries, with a fully validated primary
- * FAT as the authority. Never reclaim orphans or guess at directory repairs.
- * Whole-sector durable writes preserve padding and the primary table; an
- * interrupted secondary copy can be retried after a fresh mount. */
+/* Validate all copies independently using their own allocation snapshot.
+ * Keep a unique sound authority intact during repair; two structurally
+ * valid but different tables are not enough evidence to choose a winner. */
 static int common_v2_repair(void *context,uint32_t flags,uint64_t *repairs)
 {
     if(!repairs)return IFS_FS_INVALID;
@@ -1384,22 +1391,46 @@ static int common_v2_repair(void *context,uint32_t flags,uint64_t *repairs)
        h->physical_sector_bytes!=device.sector_bytes)return IFS_FS_UNSUPPORTED;
     if(volume.n_fats<2u)return IFS_FS_UNSUPPORTED;
     uint64_t errors=0u;
-    int rc=check_volume(context,0u,&errors,0);
-    if(rc!=IFS_FS_OK)return rc;
-    if(errors)return IFS_FS_CORRUPT;
+    int rc;
     const uint32_t per=device.sector_bytes/2u;
     if(!per)return IFS_FS_CORRUPT;
     const uint64_t sectors=((uint64_t)volume.n_fatent+per-1u)/per;
     if(sectors>volume.fsize)return IFS_FS_CORRUPT;
     uint8_t primary[4096],secondary[4096];
-    uint64_t changed=0u;
-    for(uint32_t copy=1u;copy<volume.n_fats;++copy) {
-        for(uint64_t n=0u;n<sectors;++n) {
+    uint32_t authority=UINT32_MAX;
+    for(uint32_t copy=0u;copy<volume.n_fats;++copy){
+        rc=check_volume(context,0u,&errors,0,copy);
+        if(rc==IFS_FS_CORRUPT)continue;
+        if(rc!=IFS_FS_OK)return rc;
+        if(errors)continue;
+        if(authority==UINT32_MAX){authority=copy;continue;}
+        for(uint64_t n=0u;n<sectors;++n){
             if(check_cancelled())return IFS_FS_BUSY;
-            const uint64_t src=(uint64_t)volume.fatbase+n;
+            if(disk_read(0,primary,(LBA_t)((uint64_t)volume.fatbase+(uint64_t)authority*volume.fsize+n),1u)!=RES_OK ||
+               disk_read(0,secondary,(LBA_t)((uint64_t)volume.fatbase+(uint64_t)copy*volume.fsize+n),1u)!=RES_OK)return IFS_FS_IO_ERROR;
+            for(uint32_t i=0u;i<per && n*per+i<volume.n_fatent;++i){
+                uint32_t a=check_le16(primary+i*2u),b=check_le16(secondary+i*2u);
+                /* Clean/error flags are not allocation ownership. Preserve
+                 * the authority's flags, not an arbitrary disagreement. */
+                if(n==0u && i==1u){a|=0xc000u;b|=0xc000u;}
+                if(a!=b)return IFS_FS_CORRUPT;
+            }
+        }
+    }
+    if(authority==UINT32_MAX)return IFS_FS_CORRUPT;
+    uint64_t changed=0u;
+    for(uint32_t copy=0u;copy<volume.n_fats;++copy) {
+        if(copy==authority)continue;
+        for(uint64_t n=0u;n<sectors;++n) {
+            /* Cancellation is allowed during analysis only. Finish an
+             * initiated copy sequence or fault the mount on I/O failure. */
+            const uint64_t src=(uint64_t)volume.fatbase+(uint64_t)authority*volume.fsize+n;
             const uint64_t dst=src+(uint64_t)copy*volume.fsize;
             if(disk_read(0,primary,(LBA_t)src,1u)!=RES_OK ||
-               disk_read(0,secondary,(LBA_t)dst,1u)!=RES_OK)return IFS_FS_IO_ERROR;
+               disk_read(0,secondary,(LBA_t)dst,1u)!=RES_OK){
+                if(changed)common_session.mutation_fault=1;
+                return IFS_FS_IO_ERROR;
+            }
             int dirty=0;
             for(uint32_t i=0u;i<per && n*per+i<volume.n_fatent;++i) {
                 if(check_le16(primary+i*2u)!=check_le16(secondary+i*2u)) {
@@ -1418,7 +1449,13 @@ static int common_v2_repair(void *context,uint32_t flags,uint64_t *repairs)
             }
         }
     }
-    rc=check_volume(context,0u,&errors,1);
+    if(changed){
+        IfsFatfsIo transport=device;
+        if(detach()!=0 || attach(&transport)!=0){
+            common_session.mutation_fault=1;return IFS_FS_IO_ERROR;
+        }
+    }
+    rc=check_volume(context,0u,&errors,1,0u);
     if(rc!=IFS_FS_OK)return rc;
     if(errors)return IFS_FS_CORRUPT;
     *repairs=changed;

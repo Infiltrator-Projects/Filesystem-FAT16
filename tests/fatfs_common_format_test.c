@@ -745,6 +745,14 @@ int main(int argc,char **argv)
         uint8_t restored[2];
         if(pread(disk.fd,restored,2u,second)!=2 || memcmp(restored,entry_bytes,2u))
             return fail("secondary FAT not restored");
+        const off_t first=(off_t)((uint64_t)reserved*512u+orphan*2u);
+        if(pwrite(disk.fd,mark,2u,first)!=2 || fsync(disk.fd)!=0 ||
+           fs->mount(&io,&session,&info)!=IFS_FS_OK ||
+           vol->repair(session,0u,&repairs)!=IFS_FS_OK || repairs!=1u ||
+           vol->check(session,0u,&errors)!=IFS_FS_OK || errors ||
+           pread(disk.fd,restored,2u,first)!=2 || memcmp(restored,entry_bytes,2u) ||
+           fs->unmount(session)!=IFS_FS_OK)
+            return fail("recover damaged primary from validated secondary");
         for(uint32_t copy=0u;copy<fats;++copy)
             if(pwrite(disk.fd,mark,2u,(off_t)(((uint64_t)reserved+
                 (uint64_t)copy*fat_sectors)*512u+orphan*2u))!=2)
