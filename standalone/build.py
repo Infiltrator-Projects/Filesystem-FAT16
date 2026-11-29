@@ -126,44 +126,12 @@ def build(profile, module):
     return flags
 
 def test(module):
-    # Independent black-box oracle: no internal native parser linkage.
-    independent = module.parent / f"fat{WIDTH}-independent-test"
+    executable = module.parent / f"fat{WIDTH}-qualification"
     run([os.environ.get("CC", "cc"), "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
-         "-I", ROOT / "src/infiltratr-common/include", ROOT / "tests/independent_v2.c",
-         "-ldl", "-o", independent])
-    run([independent, module, str(WIDTH)])
-    exe = module.parent / f"fat{WIDTH}-module-test"
-    # Exercise the internal parser directly; no public V1 symbol is needed.
-    run([os.environ.get("CC", "cc"), "-std=c11", "-O2",
-         "-Wall", "-Wextra", "-Werror", "-I", MOD,
-         ROOT / "tests" / f"fat{WIDTH}_module_test.c",
-         MOD / f"fat{WIDTH}_module.c", "-o", exe])
-    run([exe])
-    abi_test = module.parent / "fat16-common-v2-test"
-    run([os.environ.get("CC", "cc"), "-std=c11", "-O2", "-Wall",
-         "-Wextra", "-Werror", "-I", ROOT / "src/infiltratr-common/include",
-         ROOT / "tests/common_v2_abi_test.c", "-ldl", "-o", abi_test])
-    run([abi_test, module])
-    media_test = module.parent / "fat16-v2-media-test"
-    run([os.environ.get("CC", "cc"), "-std=c11", "-O2", "-Wall",
-         "-Wextra", "-Werror", "-I", ROOT / "src/infiltratr-common/include",
-         ROOT / "tests/fatfs_common_format_test.c", "-ldl", "-o", media_test])
-    with tempfile.TemporaryDirectory(prefix="fat16-v2-media-") as workspace:
-        image = Path(workspace) / "exclusive-disposable.img"
-        with image.open("wb") as out:
-            out.truncate(16 * 1024 * 1024)
-        run([media_test, module, image, "512"])
-        # Sparse disposable images; exercise native FAT16 selection where
-        # automatic sizing would otherwise choose FAT12, and refusal of
-        # a volume too small for the requested width without media writes.
-        for size, sector, mode in ((3 * 1024 * 1024, 512, "--format-only"),
-                                   (24 * 1024 * 1024, 4096, "--format-only"),
-                                   (1024 * 1024, 512, "--reject-small")):
-            with image.open("wb") as out:
-                out.truncate(size)
-            run([media_test, module, image, str(sector), mode])
-    abi_test.unlink(missing_ok=True)
-    media_test.unlink(missing_ok=True)
+         "-I", ROOT / "src/infiltratr-common/include", ROOT / "tests/qualification.c",
+         "-ldl", "-o", executable])
+    run([executable, module, str(WIDTH)])
+
 
 def main():
     parser = argparse.ArgumentParser()
@@ -215,8 +183,8 @@ def embedded_source_files():
     return []
 
 def cleanup_test_artifacts(module):
-    (module.parent / f"fat{WIDTH}-independent-test").unlink(missing_ok=True)
-    (module.parent / f"fat{WIDTH}-module-test").unlink(missing_ok=True)
+    (module.parent / f"fat{WIDTH}-qualification").unlink(missing_ok=True)
+
 
 def release_source_files():
     if (ROOT / ".git").exists():
@@ -231,9 +199,7 @@ def release_source_files():
             (q.startswith("native/filesystems/fat/") and
              not q.startswith("native/filesystems/fat/defrag/")) or
             q.startswith("standalone/") or q.startswith("docs/") or
-            q in ("README.md", "VERSION", "MIGRATION-PROVENANCE.md",
-                  "tests/common_v2_abi_test.c", f"tests/fat{WIDTH}_module_test.c",
-                  "tests/fatfs_common_format_test.c", "tests/independent_v2.c")
+            q in ("README.md", "VERSION", "MIGRATION-PROVENANCE.md", "tests/qualification.c")
         )
         if selected and (ROOT / p).is_file() and not (ROOT / p).is_symlink():
             chosen.append(p)

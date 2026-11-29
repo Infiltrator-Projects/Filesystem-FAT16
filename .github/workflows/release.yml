@@ -21,9 +21,9 @@ jobs:
       - name: Compile and exercise exactly one shared object
         run: make check
       - name: Cross-check real filesystem images with independent dosfstools and mtools
-        run: bash tests/independent_exchange.sh build/FAT16.so 16 build/fat16-independent-test
+        run: make interoperability
       - name: Compile the GitHub source archive against the canonical Common revision
-        run: bash tests/common-source.sh
+        run: bash tests/source-archive.sh
       - name: Build the DEB and native source installer
         run: |
           make release
