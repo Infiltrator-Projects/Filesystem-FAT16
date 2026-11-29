@@ -1558,7 +1558,10 @@ static int common_v2_repair(void *context,uint32_t flags,uint64_t *repairs)
             /* Cancellation is allowed during analysis only. Finish an
              * initiated copy sequence or fault the mount on I/O failure. */
             const uint64_t src=(uint64_t)volume.fatbase+(uint64_t)authority*volume.fsize+n;
-            const uint64_t dst=src+(uint64_t)copy*volume.fsize;
+            /* Both addresses are relative to FAT base, independently of
+             * which mirror won validation. Using src as the base would
+             * write the authority itself when repairing copy zero. */
+            const uint64_t dst=(uint64_t)volume.fatbase+(uint64_t)copy*volume.fsize+n;
             if(disk_read(0,primary,(LBA_t)src,1u)!=RES_OK ||
                disk_read(0,secondary,(LBA_t)dst,1u)!=RES_OK){
                 if(changed)common_session.mutation_fault=1;
@@ -1575,6 +1578,14 @@ static int common_v2_repair(void *context,uint32_t flags,uint64_t *repairs)
                 if(common_write(&common_session.host,dst*device.sector_bytes,
                                 secondary,device.sector_bytes) ||
                    common_flush(&common_session.host)) {
+                    common_session.mutation_fault=1;
+                    return IFS_FS_IO_ERROR;
+                }
+                /* Verify the destination and retain the independently
+                 * validated source, including all untouched padding. */
+                uint8_t verified[4096];
+                if(disk_read(0,verified,(LBA_t)dst,1u)!=RES_OK ||
+                   memcmp(verified,secondary,device.sector_bytes)){
                     common_session.mutation_fault=1;
                     return IFS_FS_IO_ERROR;
                 }
