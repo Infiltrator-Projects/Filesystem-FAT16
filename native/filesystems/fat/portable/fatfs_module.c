@@ -10,6 +10,7 @@
 #include "classic_fat_module.h"
 #include "infiltratr/filesystem_module_v2.h"
 #include "infiltratr/filesystem_media_v2.h"
+#include "infiltratr/filesystem_deleted_v2.h"
 extern DWORD ifs_fatfs_native_next_cluster(FIL *file, DWORD cluster);
 #include <string.h>
 #include <stdatomic.h>
@@ -1697,8 +1698,11 @@ static const char common_v2_identity[]="IFS-MODULE:fat16:common2";
 static int guarded_fr_trim(void *context,uint64_t at,uint64_t length);
 static int guarded_fr_scrub(void *context,uint32_t flags,uint64_t *errors);
 static int guarded_fr_retire(const IfsFsMediaTargetV2 *target,uint64_t at,uint64_t length);
-static const IfsFsVolumeMediaOpsV2 common_volume={
-    .volume={.header={IFS_FS_GROUP_ABI_V2,sizeof(IfsFsVolumeMediaOpsV2),
+static int guarded_du_next(void *,const char *,uint64_t,IfsFsDeletedEntryV2 *);
+static int guarded_du_restore(void *,const char *,uint64_t,uint32_t,const char *,uint32_t,uint64_t *);
+static const IfsFsDeletedRecoveryOpsV2 common_volume={
+    .inodes.names.identity.media={
+    .volume={.header={IFS_FS_GROUP_ABI_V2,sizeof(IfsFsDeletedRecoveryOpsV2),
              IFS_FS_GROUP_VOLUME,0u,
              IFS_FS_VOLUME_QUERY|IFS_FS_VOLUME_LABEL_GET|IFS_FS_VOLUME_LABEL_SET|IFS_FS_VOLUME_SYNC|IFS_FS_VOLUME_FORMAT|IFS_FS_VOLUME_CHECK|IFS_FS_VOLUME_REPAIR|IFS_FS_VOLUME_SCRUB|IFS_FS_VOLUME_TRIM},
     .query=guarded_v2_query_volume,
@@ -1707,7 +1711,8 @@ static const IfsFsVolumeMediaOpsV2 common_volume={
     .format=guarded_common_format,.check=guarded_common_v2_check,.repair=guarded_common_v2_repair,
     .scrub=guarded_fr_scrub,.trim=guarded_fr_trim},
     .media_abi=IFS_FS_GROUP_ABI_V2,.media_capabilities=IFS_FS_MEDIA_RETIRE,
-    .retire=guarded_fr_retire
+    .retire=guarded_fr_retire},
+    .deleted_abi=IFS_FS_GROUP_ABI_V2,.next=guarded_du_next,.restore=guarded_du_restore
 };
 /* Every advertised operation executes in the one source-owned FAT16 engine. */
 static const IfsFsCoreOpsV2 common_core={
@@ -1996,6 +2001,7 @@ static const IfsFsAllocationOpsV2 common_allocation={
 
 #include "fat16_relocation.h"
 #include "fat16_repair.h"
+#include "fat_deleted.h"
 static const IfsFsDefragOpsV2 common_defrag={
     .header={IFS_FS_GROUP_ABI_V2,sizeof(IfsFsDefragOpsV2),
              IFS_FS_GROUP_DEFRAG,0u,IFS_FS_DEFRAG_ALL},
@@ -2314,7 +2320,7 @@ static const IfsFsGroupHeaderV2 *common_query(
     if(group_id==IFS_FS_GROUP_HANDLES)return &fat_handles_ops.header;
     if(group_id==IFS_FS_GROUP_METADATA) return &fat_metadata_ops.header;
     if(group_id==IFS_FS_GROUP_CORE)return &common_core.header;
-    if(group_id==IFS_FS_GROUP_VOLUME)return &common_volume.volume.header;
+    if(group_id==IFS_FS_GROUP_VOLUME)return &common_volume.inodes.names.identity.media.volume.header;
     if(group_id==IFS_FS_GROUP_DEFRAG)return &common_defrag.header;
     if(group_id==IFS_FS_GROUP_ALLOCATION)return &common_allocation.header;
     if(group_id==IFS_FS_GROUP_FORMAT_PROFILE)return &format_profile_ops.header;
