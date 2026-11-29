@@ -59,11 +59,32 @@ static int fr_repair_entry(void *context,const uint8_t *e,uint32_t sector,uint32
             fj_p16(patch->after+20,0);fj_p32(patch->after+28,0);
             patch->next=p->patches;p->patches=patch;++p->changes;
         }
+        /* Repair only a chain whose directory owner is established.
+         * A loop within this directory, or an invalid outgoing link,
+         * can be terminated without discarding any reachable records.
+         * A link into another directory remains ambiguous: never clone
+         * a hierarchy or guess which parent owns its descendants. */
+        if(p->file_id==UINT32_MAX-1u)return IFS_FS_UNSUPPORTED;
+        const uint32_t id=++p->file_id;
+        if(!fr_repair_valid(p,c))return IFS_FS_CORRUPT;
         for(;;){
-            if(!fr_repair_valid(p,c) || p->owner[c])return IFS_FS_CORRUPT;
-            p->owner[c]=UINT32_MAX;
+            if(fr_cancel(p->host))return IFS_FS_BUSY;
+            if(p->owner[c])return IFS_FS_CORRUPT;
+            p->owner[c]=UINT32_MAX;p->seen[c]=id;
             uint32_t next=fr_entry(p->original,c);
             if(next>=0xfff8u)return IFS_FS_OK;
+            if(next==0xfff7u)return IFS_FS_CORRUPT;
+            if(!fr_repair_valid(p,next) || p->seen[next]==id){
+                fr_set(p->after,c,0xffffu);++p->changes;
+                return IFS_FS_OK;
+            }
+            /* Never make a previously retired allocation usable. The
+             * preceding good cluster can terminate the directory chain;
+             * the bad cluster remains reserved for media maintenance. */
+            if(fr_entry(p->original,next)==0xfff7u){
+                fr_set(p->after,c,0xffffu);++p->changes;
+                return IFS_FS_OK;
+            }
             c=next;
         }
     }
@@ -142,9 +163,9 @@ static int fr_repair_chains(void *context,uint64_t *repaired)
             if(fr_entry(fat,c)!=fr_entry(after,c)){rc=IFS_FS_CORRUPT;goto done;}
     }
     memcpy(after,fat,bytes);
-    rc=fj_walk_directories_mode(h,&g,fat,fr_repair_entry,&p,1);if(rc!=IFS_FS_OK)goto done;
+    rc=fj_walk_directories_mode(h,&g,after,fr_repair_entry,&p,1);if(rc!=IFS_FS_OK)goto done;
     p.directories=0;
-    rc=fj_walk_directories_mode(h,&g,fat,fr_repair_entry,&p,1);if(rc!=IFS_FS_OK)goto done;
+    rc=fj_walk_directories_mode(h,&g,after,fr_repair_entry,&p,1);if(rc!=IFS_FS_OK)goto done;
     /* Preserve orphan allocation for the subsequent graph recovery pass. */
     if(!p.changes){rc=IFS_FS_OK;goto done;}
     /* Validate all planned directory preimages before starting writes.
