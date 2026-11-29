@@ -47,12 +47,12 @@ their temporary handles before returning success.
 ## Constraints
 
 BOOT runs the freestanding Common V2 ELF through its generic loader.
-One relocated image owns one mount. It supplies bounded read-only block
+One relocated image supports up to eight independently mounted volumes. It supplies bounded read-only block
 I/O and never invokes the relocation or journal recovery interface.
 Native builds use CPU tuning, LTO and trained PGO and avoid AVX/AMX state
 requirements in firmware.
 
-The portable API supports one active volume per module, requires serialized access and exclusive device ownership. Formatting is destructive and not atomic on write failure. On full media or interrupted allocation, partial extension may occur. Format-identity checks and independent readback are required. The module's own source and documented on-disk contracts are authoritative; a GUI geometry guess does not authorise mutation.
+The portable API supports eight active volumes per loaded module, with serialized operations and independent media ownership. Formatting is destructive and not atomic on write failure. On full media or interrupted allocation, partial extension may occur. Format-identity checks and independent readback are required. The module's own source and documented on-disk contracts are authoritative; a GUI geometry guess does not authorise mutation.
 
 ## Transitional platform adapters (not the end state)
 
@@ -73,3 +73,7 @@ without changing the FAT on-media representation or field precision.
 ## Canonical Common V2 mount options
 
 With the Common V2 provider-options suffix, set `options_format_id` to `fat16` and supply 16 native-endian bytes: four 32-bit words: version (1), signed civil-minus-UTC minutes (-1440 through 1440, default 0), repair FAT copy (0 automatic or 1-based copy number), reserved zero. The provider validates and copies these settings before mounting or formatting. On-media timestamps use the selected civil time; metadata remains UTC Unix epoch nanoseconds. The setting is fixed for the mount (no implicit host timezone or DST guess). Explicit repair selection is opt-in and the selected copy must pass independent allocation ownership checks. Without a selection, different consistent FAT copies remain an error. The provider never silently chooses one. No legacy ABI or runtime dependency is introduced.
+
+## Explicit deleted-file recovery
+
+The canonical `infiltratr/filesystem_deleted_v2.h` suffix exposes `next` and `restore` through the VOLUME group. Enumerate deleted regular-file candidates in a specified live directory. The returned cookie and fingerprint are valid only for the current mounted generation and unmodified directory. `restore` requires an explicit new 8.3 basename and the contiguous-hypothesis flag. It rejects existing names, stale records and occupied clusters. The original fragmented chain cannot be inferred from deleted FAT entries, and free data may already have been overwritten. The provider never promises historical payload authenticity. Recovery restores allocation before publishing the directory entry; interrupted publication may leave an orphan chain. The host must enforce exclusive durable ownership.
