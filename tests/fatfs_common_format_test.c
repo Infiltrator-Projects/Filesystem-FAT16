@@ -538,6 +538,47 @@ done:
     return rc;
 }
 
+/* Read the status bits directly from every FAT copy, including a
+ * foreign volume that already reports a hardware error. */
+static int status_bits(Disk *disk,uint16_t bits,int set)
+{
+    uint8_t boot[512],entry[2];
+    if(pread(disk->fd,boot,512u,0)!=512)return 1;
+    const uint32_t sector=read16(boot+11),reserved=read16(boot+14),width=read16(boot+22);
+    for(uint32_t i=0;i<boot[16];++i){
+        off_t pos=(off_t)(((uint64_t)reserved+(uint64_t)i*width)*sector+2u);
+        if(pread(disk->fd,entry,2u,pos)!=2)return 1;
+        uint16_t value=(uint16_t)read16(entry);
+        if(set>=0){
+            value=(uint16_t)((value&~0xc000u)|bits);
+            entry[0]=(uint8_t)value;entry[1]=(uint8_t)(value>>8);
+            if(pwrite(disk->fd,entry,2u,pos)!=2)return 1;
+        }else if((value&0xc000u)!=bits || (value&0x3fffu)<0x3ff8u)return 1;
+    }
+    return set>=0 && fsync(disk->fd)!=0;
+}
+static int status_regression(const IfsFsModuleApiV2 *api,IfsFsHostRuntimeV2 *io,Disk *disk)
+{
+    const IfsFsCoreOpsV2 *fs=(const void*)ifs_fs_group_v2(api,IFS_FS_GROUP_CORE);
+    const IfsFsVolumeOpsV2 *vol=(const void*)ifs_fs_group_v2(api,IFS_FS_GROUP_VOLUME);
+    IfsFsVolumeInfoV2 info={.structure_bytes=sizeof info};
+    IfsFsHostRuntimeV2 ro=*io;ro.capabilities=IFS_FS_HOST_READ_ONLY;ro.write_at=NULL;ro.flush=NULL;
+    void *v=NULL;
+    if(vol->format(io,16u,NULL,0u)!=IFS_FS_OK || status_bits(disk,0xc000u,-1) ||
+       fs->mount(io,&v,&info)!=IFS_FS_OK || status_bits(disk,0x4000u,-1) ||
+       fs->create(v,"/STATUS.TXT",IFS_FS_ENTRY_FILE)!=IFS_FS_OK ||
+       fs->write(v,"/STATUS.TXT",0u,"x",1u)!=IFS_FS_OK ||
+       status_bits(disk,0x4000u,-1) || fs->unmount(v)!=IFS_FS_OK ||
+       status_bits(disk,0xc000u,-1))return 1;
+    if(status_bits(disk,0u,1))return 1;
+    unsigned writes=disk->writes;
+    if(fs->mount(&ro,&v,&info)!=IFS_FS_OK || fs->unmount(v)!=IFS_FS_OK ||
+       disk->writes!=writes || status_bits(disk,0u,-1))return 1;
+    if(fs->mount(io,&v,&info)!=IFS_FS_OK || status_bits(disk,0u,-1) ||
+       fs->unmount(v)!=IFS_FS_OK || status_bits(disk,0x8000u,-1))return 1;
+    return 0;
+}
+
 int main(int argc,char **argv)
 {
     const int firmware_read = argc == 5 && strcmp(argv[4], "--boot-read") == 0;
@@ -1065,6 +1106,7 @@ int main(int argc,char **argv)
        fs->unmount(session)!=IFS_FS_OK || flush(&disk)!=0)
         return fail("enumerate/delete/final integrity");
 
+    if(status_regression(api,&io,&disk)!=0)return fail("native FAT16 clean shutdown and hard-error flags");
     if(chain_repair_regression(api,&io,&disk)!=0)return fail("native staged cyclic and short-chain repair");
     if(mirror_io_failure_regression(api,&io,&disk)!=0)return fail("native mirror write failure propagation");
     if(contiguous_regression(api,&io)!=0)return fail("native contiguous allocation hint");

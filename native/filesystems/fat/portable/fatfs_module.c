@@ -774,12 +774,14 @@ static struct {
     uintptr_t serial;       /* Never recycle opaque Common mount handles. */
     uintptr_t active_handle;
     int mounted;
-    int journal_present,mutation_fault;
+    int journal_present,mutation_fault,status_active;
+    IfsClassicFatVolume status_geometry;
     uint64_t mount_recovered;
     void *reloc_plan;
     uintptr_t reloc_token;
 } common_session;
 static void fat_reloc_discard(void);
+static int common_v2_check(void *context,uint32_t flags,uint64_t *errors);
 static unsigned handle_count,dir_handle_count;
 
 static int common_handle_writable(void)
@@ -845,6 +847,36 @@ static int common_path(const char *path, char translated[4096])
     translated[i+2u]='\0';
     return IFS_FS_OK;
 }
+/* FAT16 entry 1 carries the Microsoft clean-shutdown (bit 15) and
+ * hard-error (bit 14) indicators. Only durable exclusive writable
+ * leases may change them. Preserve the reserved low 14 bits and any
+ * pre-existing hardware error, and never change a read-only volume.
+ * Host byte I/O handles physical-sector alignment and RMW. */
+static int fat16_volume_status(const IfsFsHostRuntimeV2 *h,
+                               const IfsClassicFatVolume *g,int clean,int fault)
+{
+    if(!g->fat_copies || g->fat_copies>4u)return IFS_FS_CORRUPT;
+    uint16_t values[4];uint16_t healthy=0x4000u;
+    const uint64_t width=(uint64_t)g->sectors_per_fat*g->bytes_per_sector;
+    for(uint32_t i=0;i<g->fat_copies;++i){
+        uint8_t raw[2];
+        int rc=ifs_fs_host_read_bytes_v2(h,g->fat_offset+i*width+2u,raw,2u);
+        if(rc!=IFS_FS_OK)return rc;
+        values[i]=(uint16_t)(raw[0]|((uint16_t)raw[1]<<8));
+        healthy&=values[i];
+    }
+    uint16_t flags=(uint16_t)((clean?0x8000u:0u)|(fault?0u:healthy));
+    int changed=0;
+    for(uint32_t i=g->fat_copies;i>0u;--i){
+        uint16_t value=(uint16_t)((values[i-1u]&0x3fffu)|flags);
+        if(value==values[i-1u])continue;
+        uint8_t raw[2]={(uint8_t)value,(uint8_t)(value>>8)};
+        int rc=ifs_fs_host_write_bytes_v2(h,g->fat_offset+(i-1u)*width+2u,raw,2u);
+        if(rc!=IFS_FS_OK)return rc;
+        changed=1;
+    }
+    return changed && h->flush(h->context)!=0?IFS_FS_IO_ERROR:IFS_FS_OK;
+}
 static int common_mount(const IfsFsHostRuntimeV2 *host, void **context,
                         IfsFsVolumeInfoV2 *info)
 {
@@ -891,6 +923,21 @@ static int common_mount(const IfsFsHostRuntimeV2 *host, void **context,
         return common_read_failure!=IFS_FS_OK ?
             common_read_failure:IFS_FS_IO_ERROR;
     }
+    common_session.status_active=0;
+    if(!(host->capabilities&IFS_FS_HOST_READ_ONLY) &&
+       (host->capabilities&IFS_FS_HOST_EXCLUSIVE) &&
+       (host->capabilities&IFS_FS_HOST_DURABLE) && host->write_at && host->flush){
+        /* No cached native FAT sector may predate the status change.
+         * Detach, publish the dirty marker, then remount the same lease. */
+        if(detach()!=0)return IFS_FS_IO_ERROR;
+        int sr=fat16_volume_status(&common_session.host,&geometry,0,0);
+        if(sr!=IFS_FS_OK || attach(&io)!=0){
+            (void)fat16_volume_status(&common_session.host,&geometry,0,1);
+            return sr!=IFS_FS_OK?sr:IFS_FS_IO_ERROR;
+        }
+        common_session.status_geometry=geometry;
+        common_session.status_active=1;
+    }
     common_session.active_handle=++common_session.serial;
     common_session.mounted=1;
     common_session.journal_present=journal_present;
@@ -920,9 +967,28 @@ static int common_unmount(void *context)
     if(!common_session.mounted || !context ||
        (uintptr_t)context!=common_session.active_handle)return IFS_FS_INVALID;
     if(handle_count)return IFS_FS_BUSY;
-    const int fault=common_session.mutation_fault;
+    int fault=common_session.mutation_fault,clean=0;
     fat_reloc_discard();
-    if(selected && detach()!=0)return IFS_FS_IO_ERROR;
+    if(common_session.status_active && !fault && selected){
+        /* Do not certify an already damaged filesystem as clean simply
+         * because it was opened and closed. Validate the complete live
+         * namespace and mirrors before publishing a clean shutdown. */
+        uint64_t errors=0u;
+        int checked=common_v2_check(context,0u,&errors);
+        if(checked==IFS_FS_OK && !errors)clean=1;
+        else if(checked==IFS_FS_IO_ERROR)fault=1;
+        if(clean && common_guarded_flush(&common_session.host)!=0){clean=0;fault=1;}
+    }
+    if(selected && detach()!=0){clean=0;fault=1;}
+    if(common_session.status_active){
+        int sr=fat16_volume_status(&common_session.host,&common_session.status_geometry,
+                                   clean && !fault,fault);
+        if(sr!=IFS_FS_OK){
+            fault=1;
+            (void)fat16_volume_status(&common_session.host,&common_session.status_geometry,0,1);
+        }
+    }
+    common_session.status_active=0;
     common_session.mounted=0;common_session.active_handle=0u;
     common_session.mutation_fault=0;common_session.journal_present=0;
     common_session.mount_recovered=0u;
