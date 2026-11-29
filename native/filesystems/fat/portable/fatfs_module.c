@@ -203,6 +203,7 @@ static int fat_status(FRESULT result)
         return IFS_FS_INVALID;
     case FR_DENIED: case FR_WRITE_PROTECTED: return IFS_FS_ACCESS;
     case FR_NOT_ENOUGH_CORE: return IFS_FS_NO_MEMORY;
+    case FR_LOCKED: case FR_TOO_MANY_OPEN_FILES: return IFS_FS_BUSY;
     case FR_INT_ERR: return IFS_FS_CORRUPT;
     default: return IFS_FS_IO_ERROR;
     }
@@ -766,8 +767,9 @@ static struct {
     uintptr_t reloc_token;
 } common_session;
 static void fat_reloc_discard(void);
+static unsigned handle_count,dir_handle_count;
 
-static int common_writable(void)
+static int common_handle_writable(void)
 {
     return common_session.mounted && !common_session.mutation_fault &&
            !common_session.reloc_plan &&
@@ -775,6 +777,8 @@ static int common_writable(void)
            (common_session.host.capabilities & IFS_FS_HOST_EXCLUSIVE) &&
            common_session.host.write_at && common_session.host.flush;
 }
+static int common_writable(void)
+{return !handle_count && common_handle_writable();}
 static int common_guarded_write(void *context, uint64_t at,
                                 const void *data, uint32_t length)
 {
@@ -896,6 +900,7 @@ static int common_unmount(void *context)
 {
     if(!common_session.mounted || !context ||
        (uintptr_t)context!=common_session.active_handle)return IFS_FS_INVALID;
+    if(handle_count)return IFS_FS_BUSY;
     const int fault=common_session.mutation_fault;
     fat_reloc_discard();
     if(selected && detach()!=0)return IFS_FS_IO_ERROR;
@@ -980,7 +985,7 @@ static int fat_meta_encode(int64_t ns,WORD *date,WORD *time,BYTE *fraction);
 static int common_record_access(const char *path)
 {
     const IfsFsHostRuntimeV2 *h=&common_session.host;
-    if (!common_writable() || !(h->capabilities&IFS_FS_HOST_CLOCK) || !h->realtime_ns)
+    if (!common_handle_writable() || !(h->capabilities&IFS_FS_HOST_CLOCK) || !h->realtime_ns)
         return IFS_FS_OK;
     const uint64_t now=h->realtime_ns(h->context);
     WORD date=0,time=0; BYTE fraction=0;
@@ -1023,6 +1028,7 @@ static int common_file_write(void *context, const char *path, uint64_t offset,
     int rc;
     if (!common_session_valid(context) || (!source && length))
         return IFS_FS_INVALID;
+    if(handle_count)return IFS_FS_BUSY;
     if (!common_writable()) return IFS_FS_ACCESS;
     if (offset>UINT32_MAX || length>UINT32_MAX-offset)
         return IFS_FS_UNSUPPORTED;
@@ -1044,6 +1050,7 @@ static int common_create(void *context, const char *path, uint32_t type)
     char p[4096];
     int rc;
     if (!common_session_valid(context)) return IFS_FS_INVALID;
+    if(handle_count)return IFS_FS_BUSY;
     if (!common_writable()) return IFS_FS_ACCESS;
     if (type!=IFS_FS_ENTRY_FILE && type!=IFS_FS_ENTRY_DIRECTORY)
         return IFS_FS_UNSUPPORTED;
@@ -1065,10 +1072,12 @@ static int common_remove(void *context, const char *path)
     char p[4096];
     int rc;
     if (!common_session_valid(context)) return IFS_FS_INVALID;
+    if(handle_count)return IFS_FS_BUSY;
     if (!common_writable()) return IFS_FS_ACCESS;
     if ((rc=common_path(path,p))!=IFS_FS_OK) return rc;
     if (!p[3]) return IFS_FS_INVALID;
     common_read_failure=IFS_FS_OK;
+    listing_reset();
     rc=remove_path(p);
     return rc!=IFS_FS_OK && common_read_failure!=IFS_FS_OK?
         common_read_failure:rc;
@@ -1085,10 +1094,12 @@ static int common_rename(void *context, const char *old_path,
     char old_p[4096],new_p[4096];
     int rc;
     if (!common_session_valid(context)) return IFS_FS_INVALID;
+    if(handle_count)return IFS_FS_BUSY;
     if (!common_writable()) return IFS_FS_ACCESS;
     if ((rc=common_path(old_path,old_p))!=IFS_FS_OK) return rc;
     if ((rc=common_path(new_path,new_p))!=IFS_FS_OK) return rc;
     if (!old_p[3] || !new_p[3]) return IFS_FS_INVALID;
+    listing_reset();
     return rename_path(old_p,new_p)==0 ?
            IFS_FS_OK : IFS_FS_IO_ERROR;
 }
@@ -1104,6 +1115,7 @@ static int common_truncate(void *context, const char *path, uint64_t length)
     char p[4096];
     int rc;
     if (!common_session_valid(context)) return IFS_FS_INVALID;
+    if(handle_count)return IFS_FS_BUSY;
     if (!common_writable()) return IFS_FS_ACCESS;
     if (length>UINT32_MAX) return IFS_FS_UNSUPPORTED;
     if ((rc=common_path(path,p))!=IFS_FS_OK) return rc;
@@ -1184,6 +1196,7 @@ static int v2_set_label(void *mounted,const char *label)
     if (!v2_enter_operation()) return IFS_FS_BUSY;
     if (!common_session_valid(mounted) || !label)
         return v2_leave_operation(IFS_FS_INVALID);
+    if(handle_count)return v2_leave_operation(IFS_FS_BUSY);
     if (!common_writable()) return v2_leave_operation(IFS_FS_ACCESS);
     uint32_t n=0u;
     while (n<=44u && label[n]) {
@@ -1412,6 +1425,7 @@ static int common_v2_repair(void *context,uint32_t flags,uint64_t *repairs)
     *repairs=0u;
     if(!common_session_valid(context))return IFS_FS_INVALID;
     if(flags)return IFS_FS_UNSUPPORTED;
+    if(handle_count)return IFS_FS_BUSY;
     if(!common_writable())return IFS_FS_ACCESS;
     const IfsFsHostRuntimeV2 *h=&common_session.host;
     if(!(h->capabilities&IFS_FS_HOST_DURABLE) ||
@@ -1901,6 +1915,7 @@ static int fat_metadata_set(void *ctx,const char *path,const IfsFsMetadataV2 *in
     if(in->mask&~supported)return IFS_FS_UNSUPPORTED;
     if(!v2_enter_operation())return IFS_FS_BUSY;
     if(!common_session_valid(ctx))return v2_leave_operation(IFS_FS_INVALID);
+    if(handle_count)return v2_leave_operation(IFS_FS_BUSY);
     if(!common_writable())return v2_leave_operation(IFS_FS_ACCESS);
     if((rc=common_path(path,p))!=IFS_FS_OK)return v2_leave_operation(rc);
     if(!p[3])return v2_leave_operation(IFS_FS_UNSUPPORTED);
@@ -1940,11 +1955,14 @@ static const IfsFsMetadataOpsV2 fat_metadata_ops={
     .get=fat_metadata_get,.set=fat_metadata_set
 };
 
+#include "fat16_handles.h"
+
 static const IfsFsGroupHeaderV2 *common_query(
     uint32_t group_id,uint32_t minimum,uint32_t maximum)
 {
     if(minimum>IFS_FS_GROUP_ABI_V2 || maximum<IFS_FS_GROUP_ABI_V2)
         return NULL;
+    if(group_id==IFS_FS_GROUP_HANDLES)return &fat_handles_ops.header;
     if(group_id==IFS_FS_GROUP_METADATA) return &fat_metadata_ops.header;
     if(group_id==IFS_FS_GROUP_CORE)return &common_core.header;
     if(group_id==IFS_FS_GROUP_VOLUME)return &common_volume.header;
@@ -1956,7 +1974,7 @@ static const IfsFsGroupHeaderV2 *common_query(
 static const IfsFsModuleApiV2 common_v2={
     IFS_FS_COMMON_ABI_V2,sizeof(IfsFsModuleApiV2),"fat16",
     IFS_FS_PROFILE_HOSTED|IFS_FS_PROFILE_FREESTANDING|IFS_FS_PROFILE_FIRMWARE,
-    IFS_FS_GROUP_BIT(IFS_FS_GROUP_METADATA)|
+    IFS_FS_GROUP_BIT(IFS_FS_GROUP_HANDLES)|IFS_FS_GROUP_BIT(IFS_FS_GROUP_METADATA)|
     IFS_FS_GROUP_BIT(IFS_FS_GROUP_CORE)|IFS_FS_GROUP_BIT(IFS_FS_GROUP_VOLUME)|
     IFS_FS_GROUP_BIT(IFS_FS_GROUP_DEFRAG)|IFS_FS_GROUP_BIT(IFS_FS_GROUP_ALLOCATION)|
     IFS_FS_GROUP_BIT(IFS_FS_GROUP_FORMAT_PROFILE),
