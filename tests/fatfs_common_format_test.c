@@ -1082,13 +1082,28 @@ int main(int argc,char **argv)
         if(pread(disk.fd,restored,2u,second)!=2 || memcmp(restored,entry_bytes,2u))
             return fail("secondary FAT not restored");
         const off_t first=(off_t)((uint64_t)reserved*512u+orphan*2u);
-        if(pwrite(disk.fd,mark,2u,first)!=2 || fsync(disk.fd)!=0 ||
-           fs->mount(&io,&session,&info)!=IFS_FS_OK ||
-           vol->repair(session,0u,&repairs)!=IFS_FS_OK || repairs!=1u ||
-           vol->check(session,0u,&errors)!=IFS_FS_OK || errors ||
-           pread(disk.fd,restored,2u,first)!=2 || memcmp(restored,entry_bytes,2u) ||
-           fs->unmount(session)!=IFS_FS_OK)
+        if(pwrite(disk.fd,mark,2u,first)!=2 || fsync(disk.fd)!=0)
+            return fail("primary recovery fixture injection");
+        int primary_mount=fs->mount(&io,&session,&info);
+        if(primary_mount!=IFS_FS_OK){
+            fprintf(stderr,"primary recovery mount status=%d\n",primary_mount);
+            return fail("mount damaged primary");
+        }
+        int primary_repair=vol->repair(session,0u,&repairs);
+        if(primary_repair!=IFS_FS_OK || repairs!=1u){
+            fprintf(stderr,"primary recovery repair status=%d repairs=%llu\n",primary_repair,(unsigned long long)repairs);
             return fail("recover damaged primary from validated secondary");
+        }
+        int primary_check=vol->check(session,0u,&errors);
+        if(primary_check!=IFS_FS_OK || errors){
+            fprintf(stderr,"primary recovery check status=%d errors=%llu\n",primary_check,(unsigned long long)errors);
+            return fail("recovered primary validation");
+        }
+        if(pread(disk.fd,restored,2u,first)!=2 || memcmp(restored,entry_bytes,2u)){
+            fprintf(stderr,"primary recovery actual=%04x expected=%04x\n",read16(restored),read16(entry_bytes));
+            return fail("recovered primary bytes");
+        }
+        if(fs->unmount(session)!=IFS_FS_OK)return fail("unmount recovered primary");
         for(uint32_t copy=0u;copy<fats;++copy)
             if(pwrite(disk.fd,mark,2u,(off_t)(((uint64_t)reserved+
                 (uint64_t)copy*fat_sectors)*512u+orphan*2u))!=2)
