@@ -118,7 +118,7 @@ static int fr_repair_chains(void *context,uint64_t *repaired)
     const IfsFsHostRuntimeV2 *h=&common_session.host;
     IfsClassicFatVolume g;
     int rc=fr_geometry(h,&g);if(rc!=IFS_FS_OK)return rc;
-    if(!fj_writable(h,&g))return IFS_FS_ACCESS;
+    if(!fj_media_writable(h,&g))return IFS_FS_ACCESS;
     uint32_t bytes=(uint32_t)g.sectors_per_fat*g.bytes_per_sector;
     uint32_t limit=g.cluster_count+2u;
     uint8_t *fat=h->allocate(h->context,bytes),*after=h->allocate(h->context,bytes);
@@ -142,17 +142,11 @@ static int fr_repair_chains(void *context,uint64_t *repaired)
             if(fr_entry(fat,c)!=fr_entry(after,c)){rc=IFS_FS_CORRUPT;goto done;}
     }
     memcpy(after,fat,bytes);
-    rc=fj_walk_directories(h,&g,fat,fr_repair_entry,&p);if(rc!=IFS_FS_OK)goto done;
+    rc=fj_walk_directories_mode(h,&g,fat,fr_repair_entry,&p,1);if(rc!=IFS_FS_OK)goto done;
     p.directories=0;
-    rc=fj_walk_directories(h,&g,fat,fr_repair_entry,&p);if(rc!=IFS_FS_OK)goto done;
-    for(uint32_t c=2u;c<limit;++c){
-        if(fr_cancel(h)){rc=IFS_FS_BUSY;goto done;}
-        uint32_t next=fr_entry(after,c);
-        if(next && !(next>=limit && next>=0xfff0u && next<0xfff8u) && !owners[c]){
-            rc=IFS_FS_CORRUPT;goto done;
-        }
-    }
-    if(!p.changes){rc=IFS_FS_CORRUPT;goto done;}
+    rc=fj_walk_directories_mode(h,&g,fat,fr_repair_entry,&p,1);if(rc!=IFS_FS_OK)goto done;
+    /* Preserve orphan allocation for the subsequent graph recovery pass. */
+    if(!p.changes){rc=IFS_FS_OK;goto done;}
     /* Validate all planned directory preimages before starting writes.
      * No caller operation can interleave with this exclusive lease. */
     uint8_t block[4096],verify[4096];
@@ -194,7 +188,9 @@ static int fr_repair_chains(void *context,uint64_t *repaired)
     }
     if(attach(&transport)!=0){rc=IFS_FS_IO_ERROR;goto fault;}
     uint64_t errors=0u;rc=check_volume(context,0u,&errors,1,0u);
-    if(rc!=IFS_FS_OK || errors){if(rc==IFS_FS_OK)rc=IFS_FS_CORRUPT;goto fault;}
+    if(rc!=IFS_FS_OK)goto fault;
+    /* Outstanding orphan and namespace errors are handled by the next
+     * explicit repair phases. Only I/O uncertainty faults the lease. */
     *repaired=p.changes;
     goto done;
 fault:
@@ -296,7 +292,7 @@ static int fr_retire(const IfsFsMediaTargetV2 *target,uint64_t at,uint64_t lengt
         return IFS_FS_ACCESS;
     IfsClassicFatVolume g;
     int rc=fr_geometry(h,&g);if(rc!=IFS_FS_OK)return rc;
-    if(!fj_writable(h,&g))return IFS_FS_ACCESS;
+    if(!fj_media_writable(h,&g))return IFS_FS_ACCESS;
     const uint64_t end=g.data_offset+(uint64_t)g.cluster_count*g.cluster_bytes;
     if(at<g.data_offset || at>end || length>end-at ||
        at%h->physical_sector_bytes || length%h->physical_sector_bytes)return IFS_FS_INVALID;

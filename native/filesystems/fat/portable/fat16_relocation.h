@@ -60,10 +60,9 @@ static int fr_geometry(const IfsFsHostRuntimeV2 *h,IfsClassicFatVolume *g)
     if(ifs_classic_fat_probe(&io,g)!=0)
         return probe.error==IFS_FS_OK?IFS_FS_CORRUPT:probe.error;
     if(g->cluster_count+2u>FR_SLOTS || !g->cluster_bytes ||
-       g->cluster_bytes>65536u ||
-       !g->fat_copies || g->fat_copies>2u ||
-       h->logical_sector_bytes!=g->bytes_per_sector ||
-       h->physical_sector_bytes!=g->bytes_per_sector)
+       g->cluster_bytes>128u*4096u ||
+       !g->fat_copies || g->fat_copies>4u ||
+       h->logical_sector_bytes!=g->bytes_per_sector)
         return IFS_FS_UNSUPPORTED;
     const uint32_t bytes=(uint32_t)g->sectors_per_fat*g->bytes_per_sector;
     const uint32_t last=g->cluster_count+1u;
@@ -192,7 +191,9 @@ static int fr_plan(void *context,const char *path,uint32_t policy,void **out)
     uint8_t *data=h->allocate(h->context,unit);
     if(!p || !fat || !data){rc=IFS_FS_NO_MEMORY;goto done;}
     memset(p,0,sizeof(*p));p->geometry=g;p->identity=identity;p->policy=policy;
-    p->journal=common_session.journal_present;
+    /* Use the ordered conventional protocol on mixed-sector media;
+     * the legacy journal headers require independent physical sectors. */
+    p->journal=common_session.journal_present && fj_writable(h,&g);
     rc=ifs_fs_host_read_bytes_v2(h,g.fat_offset,fat,fat_bytes);
     if(rc!=IFS_FS_OK)goto done;
     p->fat_digest=fr_hash(fat,fat_bytes);
@@ -311,9 +312,9 @@ static int fr_move(FatRelocPlan *p,uint32_t slot,uint32_t dest,
     const uint32_t base=(uint32_t)(g->fat_offset/sector);
     for(uint32_t k=0u;k<unique;++k){
         const uint32_t n=sectors[k];
-        const uint8_t *block=after+(size_t)n*sector;
-        patches[count++]=(FjPatch){base+n,block};
-        patches[count++]=(FjPatch){base+g->sectors_per_fat+n,block};
+        if(count+g->fat_copies>FJ_MAX_PATCH-1u)return IFS_FS_CORRUPT;
+        for(uint32_t copy=0u;copy<g->fat_copies;++copy)
+            patches[count++]=(FjPatch){base+copy*g->sectors_per_fat+n,block};
     }
     if(!logical)patches[count++]=(FjPatch){f->directory_sector,dir};
     rc=fj_commit(h,g,p->identity,patches,count);
@@ -416,7 +417,7 @@ static int fr_execute(void *context,void *token,uint64_t *moved)
     if(!p)return IFS_FS_INVALID;
     const IfsFsHostRuntimeV2 *h=&common_session.host;
     const IfsClassicFatVolume *g=&p->geometry;
-    if(!fj_writable(h,g))return IFS_FS_ACCESS;
+    if(!fj_media_writable(h,g))return IFS_FS_ACCESS;
     if(p->executed)return IFS_FS_BUSY;
     const uint32_t unit=g->cluster_bytes;
     const uint32_t fat_bytes=(uint32_t)g->sectors_per_fat*g->bytes_per_sector;
@@ -541,7 +542,7 @@ static int fr_lost_candidate(const FatRelocPlan *p,const uint8_t *fat,uint32_t c
 static int fr_recover_foreign(void *context,const IfsClassicFatVolume *g,uint64_t *repaired)
 {
     const IfsFsHostRuntimeV2 *h=&common_session.host;
-    if(!fj_writable(h,g))return IFS_FS_ACCESS;
+    if(!fj_media_writable(h,g))return IFS_FS_ACCESS;
     const uint32_t limit=g->cluster_count+2u,sector=g->bytes_per_sector;
     const uint32_t bytes=(uint32_t)g->sectors_per_fat*sector;
     FatRelocPlan *p=h->allocate(h->context,sizeof(*p));
