@@ -213,7 +213,7 @@ int ifs_classic_fat_root_file_fragments(const IfsClassicFatIo *io, const IfsClas
 #if IFS_CLASSIC_FAT_BITS == 12
         if (next < 2u || next > v->cluster_count + 1u || next >= 0x0ff0u)
 #else
-        if (next < 2u || next > v->cluster_count + 1u || next >= 0xfff0u)
+        if (next < 2u || next > v->cluster_count + 1u)
 #endif
             return -1;
         if (next != cluster + 1u) ++runs;

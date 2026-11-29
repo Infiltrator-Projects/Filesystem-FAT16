@@ -650,6 +650,71 @@ done:
     return rc;
 }
 
+/* Build a separate, independent, sparse maximal FAT16 image with directory
+ * and regular-file chains through the upper BPB-valid cluster numbers. */
+static int maximal_cluster_regression(const IfsFsModuleApiV2 *api,const IfsFsHostRuntimeV2 *host)
+{
+    const IfsFsCoreOpsV2 *fs=(const void*)ifs_fs_group_v2(api,IFS_FS_GROUP_CORE);
+    const IfsFsVolumeOpsV2 *vol=(const void*)ifs_fs_group_v2(api,IFS_FS_GROUP_VOLUME);
+    const IfsFsDefragOpsV2 *defrag=(const void*)ifs_fs_group_v2(api,IFS_FS_GROUP_DEFRAG);
+    const IfsFsHandlesV2 *handles=(const void*)ifs_fs_group_v2(api,IFS_FS_GROUP_HANDLES);
+    FILE *file=tmpfile();
+    if(!file)return 1;
+    Disk disk={.fd=fileno(file),.bytes=(uint64_t)66039u*512u,.sector=512u};
+    IfsFsHostRuntimeV2 io=*host;
+    io.context=&disk;io.volume_bytes=disk.bytes;
+    io.logical_sector_bytes=io.physical_sector_bytes=512u;
+    io.capabilities=IFS_FS_HOST_READ_ONLY;
+    io.write_at=NULL;io.flush=NULL;
+    unsigned char boot[512]={0},root[512]={0},payload[512];
+    unsigned char *fat=calloc(256u,512u);
+    int rc=1;void *session=NULL,*handle=NULL;
+    uint32_t variant=0,count=0,got=0;uint64_t errors=UINT64_MAX;
+    IfsFsVolumeInfoV2 info={.structure_bytes=sizeof(info)};
+    IfsFsExtentV2 extents[4]={0};
+    if(!fat || ftruncate(disk.fd,(off_t)disk.bytes)!=0)goto done;
+    boot[0]=0xebu;boot[1]=0x3cu;boot[2]=0x90u;
+    memcpy(boot+3,"MSDOS5.0",8u);
+    boot[12]=2u;boot[13]=1u;boot[14]=1u;boot[16]=2u;
+    boot[17]=32u;boot[21]=0xf8u;boot[23]=1u;boot[24]=32u;boot[26]=64u;
+    boot[32]=0xf7u;boot[33]=1u;boot[34]=1u;
+    boot[38]=0x29u;memcpy(boot+43,"NO NAME    FAT16   ",19u);
+    boot[510]=0x55u;boot[511]=0xaau;
+    const unsigned clusters[]={0,1,0xfff0u,0xfff1u,0xfff4u,0xfff5u};
+    const unsigned values[]={0xfff8u,0xffffu,0xfff1u,0xffffu,0xfff5u,0xffffu};
+    for(unsigned k=0;k<sizeof clusters/sizeof clusters[0];++k){
+        unsigned at=2u*clusters[k],v=values[k];
+        fat[at]=(unsigned char)v;fat[at+1u]=(unsigned char)(v>>8);
+    }
+    memcpy(root,"UPPER      ",11u);root[11]=0x10u;root[26]=0xf0u;root[27]=0xffu;
+    memcpy(root+32u,"UPPER   BIN",11u);root[43]=0x20u;root[58]=0xf4u;root[59]=0xffu;
+    root[61]=4u;
+    if(pwrite(disk.fd,boot,512u,0)!=512 ||
+       pwrite(disk.fd,fat,131072u,512u)!=131072 ||
+       pwrite(disk.fd,fat,131072u,257u*512u)!=131072 ||
+       pwrite(disk.fd,root,512u,513u*512u)!=512)goto done;
+    memset(payload,0x31,512u);
+    if(pwrite(disk.fd,payload,512u,(off_t)(515u+0xfff4u-2u)*512u)!=512)goto done;
+    memset(payload,0x72,512u);
+    if(pwrite(disk.fd,payload,512u,(off_t)(515u+0xfff5u-2u)*512u)!=512)goto done;
+    if(fs->probe(&io,&variant)!=IFS_FS_OK || variant!=16u ||
+       fs->mount(&io,&session,&info)!=IFS_FS_OK ||
+       vol->check(session,0u,&errors)!=IFS_FS_OK || errors ||
+       defrag->map(session,"/UPPER",0u,extents,4u,&count)!=IFS_FS_OK ||
+       count!=1u || extents[0].length!=1024u ||
+       defrag->map(session,"/UPPER.BIN",0u,extents,4u,&count)!=IFS_FS_OK ||
+       count!=1u || extents[0].length!=1024u ||
+       handles->open(session,"/UPPER.BIN",IFS_FS_OPEN_READ,&handle)!=IFS_FS_OK ||
+       handles->pread(session,handle,1023u,payload,1u,&got)!=IFS_FS_OK ||
+       got!=1u || payload[0]!=0x72u)goto done;
+    rc=0;
+done:
+    if(handle && handles->close(session,handle)!=IFS_FS_OK)rc=1;
+    if(session && fs->unmount(session)!=IFS_FS_OK)rc=1;
+    free(fat);fclose(file);
+    return rc;
+}
+
 int main(int argc,char **argv)
 {
     const int firmware_read = argc == 5 && strcmp(argv[4], "--boot-read") == 0;
@@ -1222,6 +1287,7 @@ int main(int argc,char **argv)
             return fail("4 KiB host-sector V2 round trip");
     }
 
+    if(maximal_cluster_regression(api,&io)!=0)return fail("maximal FAT16 cluster links");
     if(close(disk.fd)!=0 || dlclose(library)!=0)return fail("close");
     puts("FAT16-COMMON-FORMAT-READ-WRITE-RENAME-PERSISTENCE-PASS");
     return 0;

@@ -1332,7 +1332,7 @@ static int check_chain(FatCheckV2 *c,uint32_t first,uint64_t wanted,int director
     uint32_t cluster=first;
     for(uint32_t n=0u;n<volume.n_fatent-2u;++n) {
         if(check_cancelled())return IFS_FS_BUSY;
-        if(cluster<2u || cluster>=volume.n_fatent || cluster>=0xfff0u ||
+        if(cluster<2u || cluster>=volume.n_fatent ||
            (c->owned[cluster/8u] & (uint8_t)(1u<<(cluster%8u))) ||
            (!directory && n>=wanted)) {
             ++c->errors;return IFS_FS_CORRUPT;
@@ -1346,7 +1346,7 @@ static int check_chain(FatCheckV2 *c,uint32_t first,uint64_t wanted,int director
             }
             return IFS_FS_OK;
         }
-        if(next<2u || next>=volume.n_fatent || next>=0xfff0u) {
+        if(next<2u || next>=volume.n_fatent) {
             ++c->errors;return IFS_FS_CORRUPT;
         }
         cluster=next;
@@ -1396,7 +1396,7 @@ static int check_directory(FatCheckV2 *c,uint32_t first,uint64_t unit)
         DWORD next=check_le16(c->fat+(size_t)cluster*2u);
         if(next==UINT32_MAX)return IFS_FS_IO_ERROR;
         if(next>=0xfff8u && next<=0xffffu)return IFS_FS_OK;
-        if(next<2u || next>=volume.n_fatent || next>=0xfff0u)
+        if(next<2u || next>=volume.n_fatent)
             return IFS_FS_CORRUPT;
         cluster=next;
     }
@@ -1486,7 +1486,7 @@ static int check_volume(void *context,uint32_t flags,uint64_t *errors,int mirror
         const DWORD next=check_le16(c.fat+(size_t)cluster*2u);
         if(next==UINT32_MAX){rc=IFS_FS_IO_ERROR;goto done;}
         /* Bad clusters and reserved markers are not orphan file data. */
-        if(next && !(next>=0xfff0u && next<=0xfff7u) &&
+        if(next && !(next>=volume.n_fatent && next>=0xfff0u && next<=0xfff7u) &&
            !(c.owned[cluster/8u]&(uint8_t)(1u<<(cluster%8u))))++c.errors;
     }
     rc=IFS_FS_OK;
@@ -1692,7 +1692,7 @@ static int common_v2_directory_map(const char *path,uint64_t first,
            common_session.host.cancelled(common_session.host.context)){
             result=IFS_FS_BUSY;goto done;
         }
-        if(cluster<2u || cluster>=volume.n_fatent || cluster>=0xfff0u)
+        if(cluster<2u || cluster>=volume.n_fatent)
             goto done;
         const uint64_t physical=((uint64_t)volume.database+
             (uint64_t)(cluster-2u)*volume.csize)*device.sector_bytes;
@@ -1712,7 +1712,7 @@ static int common_v2_directory_map(const char *path,uint64_t first,
         if(next>=0xfff8u && next<=0xffffu){
             result=count?IFS_FS_OK:IFS_FS_END;goto done;
         }
-        if(next<2u || next>=volume.n_fatent || next>=0xfff0u)goto done;
+        if(next<2u || next>=volume.n_fatent)goto done;
         cluster=next;
     }
 done:
@@ -1896,7 +1896,7 @@ static int common_allocation_map(void *context,uint64_t first,
             if(value==1u || (value>=volume.n_fatent && value<0xfff0u))
                 return IFS_FS_CORRUPT;
             state=!value?IFS_FS_SPACE_FREE:
-                value>=0xfff0u && value<=0xfff7u?IFS_FS_SPACE_RESERVED:
+                value>=volume.n_fatent && value>=0xfff0u && value<=0xfff7u?IFS_FS_SPACE_RESERVED:
                 IFS_FS_SPACE_ALLOCATED;
             end=base+(uint64_t)(cluster-1u)*unit;
         }
