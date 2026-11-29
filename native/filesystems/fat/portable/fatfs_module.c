@@ -199,8 +199,7 @@ static int create_file(const char *path)
     if (result!=FR_OK) return fat_status(result);
     return fat_status(f_close(&f));
 }
-static int record_access(const char *path);
-static int read_file_data(const char *path,uint32_t offset,void *buffer,uint32_t n,int update_access)
+static int file_read(const char *path,uint32_t offset,void *buffer,uint32_t n)
 {
     FIL f;
     UINT got=0;
@@ -219,12 +218,7 @@ static int read_file_data(const char *path,uint32_t offset,void *buffer,uint32_t
     }
     result=f_close(&f);
     if (result!=FR_OK && rc==IFS_FS_OK) rc=fat_status(result);
-    if (rc==IFS_FS_OK && n && update_access) (void)record_access(path);
     return rc;
-}
-static int file_read(const char *path,uint32_t offset,void *buffer,uint32_t n)
-{
-    return read_file_data(path,offset,buffer,n,1);
 }
 static int file_write(const char *path,uint32_t offset,const void *buffer,uint32_t n)
 {
@@ -451,19 +445,6 @@ static int set_modified_time(const char *path,uint16_t date,uint16_t time)
     if (!selected || !path || !valid_date(date) || !valid_time(time)) return -1;
     info.fdate=date; info.ftime=time;
     return f_utime(path,&info)==FR_OK?0:-1;
-}
-static int record_access(const char *path)
-{
-    FILINFO info={0};
-    uint16_t today=(uint16_t)(get_fattime()>>16);
-    /* A host without an RTC may supply zero. Explicit metadata remains
-     * readable; a read must not invent a date in that case. Boot uses its
-     * separate read-only view and never calls this mutation path. */
-    if (!valid_date(today)) return 0;
-    if (f_stat(path,&info)!=FR_OK) return -1;
-    if (info.adate==today) return 0;
-    info.adate=today;
-    return f_ifs_utime(path,&info,IFS_FATFS_TIME_ACCESSED)==FR_OK?0:-1;
 }
 static int volume_space(uint64_t *total,uint64_t *free_bytes)
 {
@@ -931,6 +912,27 @@ static int guarded_common_directory_entry(void *context, const char *path,
     return v2_leave_operation(common_directory_entry(context,path,index,out));
 }
 
+/* FAT access times have day resolution. Update only after successful
+ * data reads on an exclusive writable V2 mount with a verified clock.
+ * Never mutate read-only media, an active relocation plan, or a volume
+ * on a clockless host using the creation-time fallback of 1980. */
+static int fat_meta_encode(int64_t ns,WORD *date,WORD *time,BYTE *fraction);
+static int common_record_access(const char *path)
+{
+    const IfsFsHostRuntimeV2 *h=&common_session.host;
+    if (!common_writable() || !(h->capabilities&IFS_FS_HOST_CLOCK) || !h->realtime_ns)
+        return IFS_FS_OK;
+    const uint64_t now=h->realtime_ns(h->context);
+    WORD date=0,time=0; BYTE fraction=0;
+    if (now>INT64_MAX || fat_meta_encode((int64_t)now,&date,&time,&fraction)!=IFS_FS_OK)
+        return IFS_FS_OK;
+    FILINFO info={0};
+    FRESULT fr=f_stat(path,&info);
+    if (fr!=FR_OK) return fat_status(fr);
+    if (info.adate==date) return IFS_FS_OK;
+    info.adate=date;
+    return fat_status(f_ifs_utime(path,&info,4u));
+}
 static int common_file_read(void *context, const char *path, uint64_t offset,
                             void *destination, uint32_t length)
 {
@@ -942,8 +944,8 @@ static int common_file_read(void *context, const char *path, uint64_t offset,
         return IFS_FS_UNSUPPORTED; /* FAT12 on-media file offsets are 32-bit. */
     if ((rc=common_path(path,p))!=IFS_FS_OK) return rc;
     common_read_failure=IFS_FS_OK;
-    rc=common_writable()?file_read(p,(uint32_t)offset,destination,length):
-        read_file_data(p,(uint32_t)offset,destination,length,0);
+    rc=file_read(p,(uint32_t)offset,destination,length);
+    if (rc==IFS_FS_OK && length) rc=common_record_access(p);
     return rc!=IFS_FS_OK && common_read_failure!=IFS_FS_OK?
         common_read_failure:rc;
 }
