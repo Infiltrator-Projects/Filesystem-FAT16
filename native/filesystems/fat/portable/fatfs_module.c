@@ -2566,7 +2566,7 @@ static const IfsFsGroupHeaderV2 *common_query(
 {
     if(minimum>IFS_FS_GROUP_ABI_V2 || maximum<IFS_FS_GROUP_ABI_V2)
         return NULL;
-    if(group_id==IFS_FS_GROUP_HANDLES)return &fat_handles_ops.header;
+    if(group_id==IFS_FS_GROUP_HANDLES)return &fat_handles_ops.handles.header;
     if(group_id==IFS_FS_GROUP_METADATA) return &fat_metadata_ops.header;
     if(group_id==IFS_FS_GROUP_CORE)return &common_core.header;
     if(group_id==IFS_FS_GROUP_VOLUME)return &common_volume.inodes.names.identity.media.volume.header;
