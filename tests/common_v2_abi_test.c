@@ -28,7 +28,8 @@ int main(int argc,char **argv)
          IFS_FS_PROFILE_FREESTANDING | IFS_FS_PROFILE_FIRMWARE)) !=
          (IFS_FS_PROFILE_HOSTED | IFS_FS_PROFILE_FREESTANDING |
           IFS_FS_PROFILE_FIRMWARE)) return 14;
-    if(api->group_mask!=(IFS_FS_GROUP_BIT(IFS_FS_GROUP_CORE)|
+    if(api->group_mask!=(IFS_FS_GROUP_BIT(IFS_FS_GROUP_METADATA)|
+         IFS_FS_GROUP_BIT(IFS_FS_GROUP_CORE)|
                          IFS_FS_GROUP_BIT(IFS_FS_GROUP_VOLUME)|
                          IFS_FS_GROUP_BIT(IFS_FS_GROUP_DEFRAG)|
          IFS_FS_GROUP_BIT(IFS_FS_GROUP_ALLOCATION)|
