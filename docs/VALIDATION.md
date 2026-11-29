@@ -25,9 +25,9 @@ These process-interruption tests do not simulate physical power loss.
 
 1. Source copied: import hash, local source files and preserved notices, but NO functional qualification.
 2. Build: native compiler produces an ELF DYN `FAT16.so` with no unexpected dynamic dependencies.
-3. ABI: correct width metadata, Common V2 and the dedicated Defragmenter interface, no substitution by another format.
+3. ABI: correct width metadata, the sole Common V2 interface, no substitution by another format.
 4. Fixture: current `tests/fat16_module_test.c` runs against the exact standalone shared object on an in-memory volume.
-5. Integration: Defragmenter's versioned child-worker maps, relocates and recovers disposable independently formatted FAT images, including interrupted-journal stages and independent post-verification.
+5. Integration: Defragmenter uses the Common V2 provider to map, relocate and recover disposable independently formatted FAT images, including interrupted-journal stages and independent post-verification.
 6. Packaging: inspect exact owned paths in the Debian archive; install the native `.run`, verify native package version, source revision, build profile and module/PDF SHA-256, and ensure the other format remains unchanged.
 7. Hardware: physical removable media, supported distributions/kernels and actual UEFI firmware testing. CI and QEMU are not substitutes for hardware evidence.
 
@@ -57,3 +57,11 @@ Run `make check`, `make release`, inspect the resulting package, invoke `.run --
 ## Outstanding confidence limits
 
 The first standalone package covers only the shared object, not independent `.ko` or `.efi` install/boot. Broad fuzzing of malformed BPBs, interrupted media writes, durability under physical power loss, alignment/geometry variations, cross-architecture support and exact Defragmenter release pairing remain separate gates. Do not label these fully qualified merely from a green compilation workflow.
+
+## Upper allocation-domain regression (0.1.31)
+
+The production shared-object test independently constructs a 65,524-data-cluster
+volume with directory and regular-file links in 0xFFF0–0xFFF5. It checks
+mount, integrity, file and directory extent maps, allocation state, native
+relocation planning and persistent-handle payload reads at the boundary.
+Qualification is established by the exact-commit workflow, not this text.

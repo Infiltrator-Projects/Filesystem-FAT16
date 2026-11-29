@@ -10,7 +10,9 @@ The FAT16 classification covers 4,085–65,524 data clusters. Validate BPB geome
 
 ## 3. Common V2 implementation and capabilities
 
-Common V2 supplies probe, mount, file and directory operations, volume labels, sync and formatting through the selected FatFs engine. Native namespace and capacity errors are preserved. BOOT uses a bounded read-only host. The dedicated relocation and recovery interface remains separate until equivalent Common V2 operations qualify. The canonical entry point is `infiltrator_filesystem_api_v2`. Consumers must negotiate the actual profile and operation masks and use bounded, partition-relative host I/O. A source-level callback does not by itself establish that every format variant or host profile is qualified.
+Common V2 supplies probe, mount, file and directory operations, volume labels, sync and formatting through the selected FatFs engine. Native namespace and capacity errors are preserved. BOOT uses a bounded read-only host. Relocation and recovery are exposed through the canonical Common V2 DEFRAG group; mutations require the applicable host contract. The canonical entry point is `infiltrator_filesystem_api_v2`. Consumers must negotiate the actual profile and operation masks and use bounded, partition-relative host I/O. A source-level callback does not by itself establish that every format variant or host profile is qualified.
+
+The native allocation domain is derived from the BPB cluster count. At maximum FAT16 geometry, cluster numbers through `0xFFF5` are valid links; out-of-domain reserved markers, bad clusters and end-of-chain markers remain distinct.
 
 ## 4. Integrity, mutation, allocation and recovery
 

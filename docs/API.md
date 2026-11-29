@@ -6,14 +6,15 @@ descriptor identifies `fat16` and exposes CORE file and directory operations
 and VOLUME query, label, sync and format operations. The ELF identity marker
 is `IFS-MODULE:fat16:common2`.
 
-The dedicated relocation and journal recovery interface remains available
-through Defragmenter's process host while the corresponding Common V2
-operations are qualified.
+The canonical Common V2 DEFRAG group supplies extent mapping, planning,
+execution, verification, recovery and plan release. Common V2 also supplies
+allocation mapping, metadata, persistent file and directory handles, native
+repair and media maintenance. No separate Defragmenter ABI is exported.
 
-## V5 metadata and volume operations
+## Native metadata and volume operations
 
 The declarations are in `native/filesystems/fat/portable/fatfs_module.h`.
-Operations return zero on success and a negative value on failure, as V3/V4 do.
+The following describes internal engine semantics; clients use Common V2 callbacks.
 
 `metadata(path, out)` returns size, attributes, UTF-8 long and short names, and
 packed FAT local dates/times. Creation fractions count 10 ms units (0–199)
@@ -24,9 +25,9 @@ unselected fields are preserved. Invalid dates, including 2100-02-29, times
 or fractions are rejected before writing. A zero creation date/time/fraction
 or zero access date explicitly clears that optional field. Modification dates
 must be valid and nonzero. Writes update modification and access dates from
-the caller's clock; successful nonempty V3 reads update the access date if
+the caller's clock; successful nonempty native reads update the access date if
 the caller supplies a valid current date. BOOT's Common V2 read-only host
-never performs this update. V4 modification-only updates preserve creation.
+never performs this update. Modification-only updates preserve creation.
 
 `get_label(buffer, bytes, serial)` returns the UTF-8 root volume label and,
 if requested, the BPB volume serial. Use a 34-byte label buffer. `set_label`
@@ -56,3 +57,15 @@ The portable API supports one active volume per module, requires serialized acce
 ## Transitional platform adapters (not the end state)
 
 `fat16.ko` is kernel-version dependent and relies on a compatible Linux FAT core. `FAT16.efi` requires EDK2 and firmware qualification. Neither is treated as the same ABI as this shared object and neither is installed by the independent initial Debian package.
+
+## Native compatibility limits
+
+Cluster links are valid from 2 through the BPB-derived maximum, including
+0xFFF0–0xFFF5 when within the volume. Bad (0xFFF7), EOC (0xFFF8–0xFFFF), and
+out-of-domain reserved values remain distinct. Older DOS implementations may
+not support geometries near the FAT16/FAT32 threshold.
+
+FAT has no stored timezone; Common V2 carries Unix epoch nanoseconds but
+has no timezone offset. The provider uses a deterministic UTC civil-time
+mapping, preserving the FAT field precision. Local-time interpretation of
+foreign media needs a host-level timezone convention.

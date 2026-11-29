@@ -707,6 +707,18 @@ static int maximal_cluster_regression(const IfsFsModuleApiV2 *api,const IfsFsHos
        handles->open(session,"/UPPER.BIN",IFS_FS_OPEN_READ,&handle)!=IFS_FS_OK ||
        handles->pread(session,handle,1023u,payload,1u,&got)!=IFS_FS_OK ||
        got!=1u || payload[0]!=0x72u)goto done;
+    if(handles->close(session,handle)!=IFS_FS_OK){handle=NULL;goto done;}
+    handle=NULL;
+    const IfsFsAllocationOpsV2 *allocation=(const void*)ifs_fs_group_v2(api,IFS_FS_GROUP_ALLOCATION);
+    IfsFsAllocationRangeV2 upper_ranges[4]={0};
+    uint32_t upper_count=0;
+    if(!allocation || allocation->map(session,(515u+0xfff4u-2u)*512u,
+                                     upper_ranges,4u,&upper_count)!=IFS_FS_OK ||
+       !upper_count || upper_ranges[0].state!=IFS_FS_SPACE_ALLOCATED ||
+       upper_ranges[0].length!=1024u)goto done;
+    void *upper_plan=NULL;
+    if(defrag->plan(session,"/",0u,&upper_plan)!=IFS_FS_OK || !upper_plan)goto done;
+    defrag->release_plan(session,upper_plan);
     rc=0;
 done:
     if(handle && handles->close(session,handle)!=IFS_FS_OK)rc=1;
