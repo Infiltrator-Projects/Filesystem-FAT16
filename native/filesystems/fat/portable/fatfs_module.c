@@ -881,6 +881,22 @@ static int fat16_volume_status(const IfsFsHostRuntimeV2 *h,
     }
     return changed && h->flush(h->context)!=0?IFS_FS_IO_ERROR:IFS_FS_OK;
 }
+/* Linux-compatible classic FAT boot status. Only use the reserved state
+ * byte when an extended BPB explicitly identifies it. Preserve every
+ * unrelated bit, and never update a read-only or nondurable lease. */
+static int fat_boot_state(const IfsFsHostRuntimeV2 *h,int dirty)
+{
+    uint8_t b[3];
+    int rc=ifs_fs_host_read_bytes_v2(h,36u,b,sizeof b);
+    if(rc!=IFS_FS_OK)return rc;
+    if(b[2]!=0x28u && b[2]!=0x29u)return IFS_FS_OK;
+    uint8_t state=dirty?(uint8_t)(b[1]|1u):(uint8_t)(b[1]&~1u);
+    if(state==b[1])return IFS_FS_OK;
+    rc=ifs_fs_host_write_bytes_v2(h,37u,&state,1u);
+    if(rc!=IFS_FS_OK)return rc;
+    return h->flush(h->context)?IFS_FS_IO_ERROR:IFS_FS_OK;
+}
+
 static int common_mount(const IfsFsHostRuntimeV2 *host, void **context,
                         IfsFsVolumeInfoV2 *info)
 {
@@ -934,7 +950,8 @@ static int common_mount(const IfsFsHostRuntimeV2 *host, void **context,
         /* No cached native FAT sector may predate the status change.
          * Detach, publish the dirty marker, then remount the same lease. */
         if(detach()!=0)return IFS_FS_IO_ERROR;
-        int sr=fat16_volume_status(&common_session.host,&geometry,0,0);
+        int sr=fat_boot_state(&common_session.host,1);
+        if(sr==IFS_FS_OK)sr=fat16_volume_status(&common_session.host,&geometry,0,0);
         if(sr!=IFS_FS_OK || attach(&io)!=0){
             (void)fat16_volume_status(&common_session.host,&geometry,0,1);
             return sr!=IFS_FS_OK?sr:IFS_FS_IO_ERROR;
@@ -991,6 +1008,11 @@ static int common_unmount(void *context)
             fault=1;
             (void)fat16_volume_status(&common_session.host,&common_session.status_geometry,0,1);
         }
+    }
+    if(common_session.status_active && clean && !fault &&
+       fat_boot_state(&common_session.host,0)!=IFS_FS_OK){
+        fault=1;
+        (void)fat16_volume_status(&common_session.host,&common_session.status_geometry,0,1);
     }
     common_session.status_active=0;
     common_session.mounted=0;common_session.active_handle=0u;
