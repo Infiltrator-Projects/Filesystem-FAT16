@@ -1522,11 +1522,16 @@ static int common_v2_repair(void *context,uint32_t flags,uint64_t *repairs)
     *repairs=changed;
     return IFS_FS_OK;
 }
+static int fr_repair_chains(void *context,uint64_t *repaired);
 static int guarded_common_v2_repair(void *context,uint32_t flags,uint64_t *repairs)
 {
     if(repairs)*repairs=0u;
     if(!v2_enter_operation())return IFS_FS_BUSY;
-    return v2_leave_operation(common_v2_repair(context,flags,repairs));
+    int rc=common_v2_repair(context,flags,repairs);
+    if(!flags && repairs && common_session_valid(context) && common_writable() &&
+       (rc==IFS_FS_CORRUPT || rc==IFS_FS_UNSUPPORTED))
+        rc=fr_repair_chains(context,repairs);
+    return v2_leave_operation(rc);
 }
 static int guarded_common_v2_check(void *context,uint32_t flags,uint64_t *errors)
 {
@@ -1832,6 +1837,7 @@ static const IfsFsAllocationOpsV2 common_allocation={
 };
 
 #include "fat16_relocation.h"
+#include "fat16_repair.h"
 static const IfsFsDefragOpsV2 common_defrag={
     .header={IFS_FS_GROUP_ABI_V2,sizeof(IfsFsDefragOpsV2),
              IFS_FS_GROUP_DEFRAG,0u,IFS_FS_DEFRAG_ALL},
