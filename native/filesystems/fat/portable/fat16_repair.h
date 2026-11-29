@@ -184,7 +184,7 @@ static int fr_repair_chains(void *context,uint64_t *repaired)
         if(memcmp(block,verify,g.bytes_per_sector)){rc=IFS_FS_IO_ERROR;goto fault;}
     }
     if(attach(&transport)!=0){rc=IFS_FS_IO_ERROR;goto fault;}
-    uint64_t errors=0u;rc=common_v2_check(context,0u,&errors);
+    uint64_t errors=0u;rc=check_volume(context,0u,&errors,1,0u);
     if(rc!=IFS_FS_OK || errors){if(rc==IFS_FS_OK)rc=IFS_FS_CORRUPT;goto fault;}
     *repaired=p.changes;
     goto done;

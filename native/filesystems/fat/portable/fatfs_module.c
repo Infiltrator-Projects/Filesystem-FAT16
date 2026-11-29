@@ -1500,9 +1500,12 @@ done:
     if(rc==IFS_FS_OK)*errors=c.errors;
     return rc;
 }
+#include "fat_namespace.h"
 static int common_v2_check(void *context,uint32_t flags,uint64_t *errors)
 {
-    return check_volume(context,flags,errors,1,0u);
+    int rc=check_volume(context,flags,errors,1,0u);
+    if(rc!=IFS_FS_OK || *errors)return rc;
+    return ns_scan(context,0,errors);
 }
 
 /* Validate all copies independently using their own allocation snapshot.
@@ -1617,6 +1620,12 @@ static int guarded_common_v2_repair(void *context,uint32_t flags,uint64_t *repai
     if(!flags && repairs && common_session_valid(context) && common_writable() &&
        (rc==IFS_FS_CORRUPT || rc==IFS_FS_UNSUPPORTED))
         rc=fr_repair_chains(context,repairs);
+    if(rc==IFS_FS_OK && !flags && repairs){
+        uint64_t fixed=0,remaining=0;
+        rc=ns_scan(context,1,&fixed);
+        if(rc==IFS_FS_OK){*repairs+=fixed;rc=common_v2_check(context,0,&remaining);}
+        if(rc==IFS_FS_OK && remaining)rc=IFS_FS_CORRUPT;
+    }
     return v2_leave_operation(rc);
 }
 static int guarded_common_v2_check(void *context,uint32_t flags,uint64_t *errors)

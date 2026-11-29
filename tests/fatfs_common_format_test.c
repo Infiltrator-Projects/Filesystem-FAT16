@@ -699,6 +699,9 @@ static int maximal_cluster_regression(const IfsFsModuleApiV2 *api,const IfsFsHos
        pwrite(disk.fd,fat,131072u,512u)!=131072 ||
        pwrite(disk.fd,fat,131072u,257u*512u)!=131072 ||
        pwrite(disk.fd,root,512u,513u*512u)!=512)goto done;
+    memset(payload,0,512u);memcpy(payload,".          ",11);payload[11]=0x10;
+    payload[26]=0xf0;payload[27]=0xff;memcpy(payload+32,"..         ",11);payload[43]=0x10;
+    if(pwrite(disk.fd,payload,512u,(off_t)(515u+0xfff0u-2u)*512u)!=512)goto done;
     memset(payload,0x31,512u);
     if(pwrite(disk.fd,payload,512u,(off_t)(515u+0xfff4u-2u)*512u)!=512)goto done;
     memset(payload,0x72,512u);
