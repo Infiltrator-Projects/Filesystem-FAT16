@@ -313,6 +313,7 @@ static int fr_move(FatRelocPlan *p,uint32_t slot,uint32_t dest,
     for(uint32_t k=0u;k<unique;++k){
         const uint32_t n=sectors[k];
         if(count+g->fat_copies>FJ_MAX_PATCH-1u)return IFS_FS_CORRUPT;
+        const uint8_t *block=after+(size_t)n*sector;
         for(uint32_t copy=0u;copy<g->fat_copies;++copy)
             patches[count++]=(FjPatch){base+copy*g->sectors_per_fat+n,block};
     }
