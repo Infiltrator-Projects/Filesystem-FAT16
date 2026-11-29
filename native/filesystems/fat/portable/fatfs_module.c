@@ -1528,6 +1528,11 @@ static int common_v2_repair(void *context,uint32_t flags,uint64_t *repairs)
     uint32_t authority=UINT32_MAX;
     for(uint32_t copy=0u;copy<volume.n_fats;++copy){
         rc=check_volume(context,0u,&errors,0,copy);
+        if(h->log){
+            if(rc!=IFS_FS_OK)h->log(h->context,2u,copy?"FAT16 secondary candidate scan failed":"FAT16 primary candidate scan failed");
+            else if(errors)h->log(h->context,2u,copy?"FAT16 secondary candidate has ownership errors":"FAT16 primary candidate has ownership errors");
+            else h->log(h->context,1u,copy?"FAT16 secondary candidate is consistent":"FAT16 primary candidate is consistent");
+        }
         if(rc==IFS_FS_CORRUPT)continue;
         if(rc!=IFS_FS_OK)return rc;
         if(errors)continue;
@@ -1541,11 +1546,11 @@ static int common_v2_repair(void *context,uint32_t flags,uint64_t *repairs)
                 /* Clean/error flags are not allocation ownership. Preserve
                  * the authority's flags, not an arbitrary disagreement. */
                 if(n==0u && i==1u){a|=0xc000u;b|=0xc000u;}
-                if(a!=b)return IFS_FS_CORRUPT;
+                if(a!=b){if(h->log)h->log(h->context,2u,"FAT16 distinct consistent mirrors are ambiguous");return IFS_FS_CORRUPT;}
             }
         }
     }
-    if(authority==UINT32_MAX)return IFS_FS_CORRUPT;
+    if(authority==UINT32_MAX){if(h->log)h->log(h->context,2u,"FAT16 no consistent mirror authority");return IFS_FS_CORRUPT;}
     uint64_t changed=0u;
     for(uint32_t copy=0u;copy<volume.n_fats;++copy) {
         if(copy==authority)continue;
@@ -1585,7 +1590,7 @@ static int common_v2_repair(void *context,uint32_t flags,uint64_t *repairs)
     }
     rc=check_volume(context,0u,&errors,1,0u);
     if(rc!=IFS_FS_OK)return rc;
-    if(errors)return IFS_FS_CORRUPT;
+    if(errors){if(h->log)h->log(h->context,2u,"FAT16 repaired mirror set failed post-check");return IFS_FS_CORRUPT;}
     *repairs=changed;
     return IFS_FS_OK;
 }

@@ -65,6 +65,8 @@ static int flush(void *u) {
     if(++d->flushes==d->fail_flush)return -1;
     return fsync(d->fd)==0?0:-1;
 }
+static void report_native(void *u,uint32_t severity,const char *message)
+{ (void)u;fprintf(stderr,"FAT16 native [%u]: %s\n",severity,message); }
 static int fail(const char *message)
 { fprintf(stderr,"FAT16-COMMON-FAIL: %s\n",message);return 1; }
 static void *allocate_at(void *ctx,size_t n) {(void)ctx;return malloc(n);}
@@ -1084,7 +1086,9 @@ int main(int argc,char **argv)
         const off_t first=(off_t)((uint64_t)reserved*512u+orphan*2u);
         if(pwrite(disk.fd,mark,2u,first)!=2 || fsync(disk.fd)!=0)
             return fail("primary recovery fixture injection");
-        int primary_mount=fs->mount(&io,&session,&info);
+        IfsFsHostRuntimeV2 repair_io=io;
+        repair_io.capabilities|=IFS_FS_HOST_LOG;repair_io.log=report_native;
+        int primary_mount=fs->mount(&repair_io,&session,&info);
         if(primary_mount!=IFS_FS_OK){
             fprintf(stderr,"primary recovery mount status=%d\n",primary_mount);
             return fail("mount damaged primary");
