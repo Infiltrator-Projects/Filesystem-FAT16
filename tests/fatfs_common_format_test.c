@@ -218,8 +218,10 @@ cleanup:
 int main(int argc,char **argv)
 {
     const int firmware_read = argc == 5 && strcmp(argv[4], "--boot-read") == 0;
-    if(argc!=4 && !firmware_read)
-        return fail("usage: module regular-file-image sector-bytes [--boot-read]");
+    const int format_only=argc==5 && strcmp(argv[4],"--format-only")==0;
+    const int reject_small=argc==5 && strcmp(argv[4],"--reject-small")==0;
+    if(argc!=4 && !firmware_read && !format_only && !reject_small)
+        return fail("usage: module regular-file-image sector-bytes [--boot-read|--format-only|--reject-small]");
     Disk disk={0};
     disk.fd=open(argv[2],(firmware_read ? O_RDONLY : O_RDWR)|O_CLOEXEC|O_NOFOLLOW);
     struct stat st={0};
@@ -229,7 +231,8 @@ int main(int argc,char **argv)
     char *end=NULL;
     errno=0;
     unsigned long bps=strtoul(argv[3],&end,10);
-    if(errno || !end || *end || (bps!=512u && !(firmware_read && bps==4096u)))
+    if(errno || !end || *end || (bps!=512u &&
+       !((firmware_read || format_only || reject_small) && bps==4096u)))
         return fail("invalid logical sector size for fixture");
     disk.sector=(uint32_t)bps;
 
@@ -272,6 +275,38 @@ int main(int argc,char **argv)
         close(disk.fd);
         dlclose(library);
         return result;
+    }
+    if(format_only || reject_small) {
+        int rc=vol->format(&io,16u,"GEOMETRY",0u);
+        if(reject_small) {
+            if(rc==IFS_FS_OK || disk.writes)
+                return fail("impossible FAT16 geometry changed media");
+        } else {
+            unsigned char boot[512];
+            uint32_t variant=0;
+            IfsFsVolumeInfoV2 info={.structure_bytes=sizeof(info)};
+            void *session=NULL;
+            if(rc!=IFS_FS_OK || !disk.writes ||
+               pread(disk.fd,boot,sizeof boot,0)!=(ssize_t)sizeof boot ||
+               read16(boot+11)!=bps || !boot[13] ||
+               fs->probe(&io,&variant)!=IFS_FS_OK || variant!=16u ||
+               fs->mount(&io,&session,&info)!=IFS_FS_OK || info.variant!=16u)
+                return fail("valid FAT16 geometry did not format and mount");
+            /* Independently classify the actual BPB rather than trust the
+             * same provider's probe and mount results. */
+            uint64_t sectors=read16(boot+19);
+            if(!sectors)sectors=read32(boot+32);
+            uint64_t overhead=read16(boot+14)+(uint64_t)boot[16]*read16(boot+22)+
+                ((uint64_t)read16(boot+17)*32u+bps-1u)/bps;
+            if(sectors<=overhead || (sectors-overhead)/boot[13]<4085u ||
+               (sectors-overhead)/boot[13]>=65525u ||
+               fs->unmount(session)!=IFS_FS_OK)
+                return fail("FAT16 BPB cluster classification");
+        }
+        close(disk.fd);
+        dlclose(library);
+        puts("FAT16-FORMAT-GEOMETRY-PASS");
+        return 0;
     }
     uint32_t variant=UINT32_MAX;
     IfsFsHostRuntimeV2 invalid_host=io;

@@ -147,6 +147,15 @@ def test(module):
         with image.open("wb") as out:
             out.truncate(16 * 1024 * 1024)
         run([media_test, module, image, "512"])
+        # Sparse disposable images; exercise native FAT16 selection where
+        # automatic sizing would otherwise choose FAT12, and refusal of
+        # a volume too small for the requested width without media writes.
+        for size, sector, mode in ((3 * 1024 * 1024, 512, "--format-only"),
+                                   (24 * 1024 * 1024, 4096, "--format-only"),
+                                   (1024 * 1024, 512, "--reject-small")):
+            with image.open("wb") as out:
+                out.truncate(size)
+            run([media_test, module, image, str(sector), mode])
     abi_test.unlink(missing_ok=True)
     media_test.unlink(missing_ok=True)
 

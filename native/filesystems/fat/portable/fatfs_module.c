@@ -395,11 +395,30 @@ static int format_volume(const IfsFatfsIo *io,uint32_t cluster_bytes,const char 
     if (cluster_bytes && (cluster_bytes<device.sector_bytes ||
         cluster_bytes>(uint64_t)device.sector_bytes*128u ||
         (cluster_bytes & (cluster_bytes-1u)))) goto done;
-    options.au_size=cluster_bytes;
-    preview_boot_seen=0;
-    format_preview=1;
-    if (f_mkfs("0:",&options,work,sizeof work)!=FR_OK || !preview_matches_format())
-        goto done;
+    /* The general FatFs auto-selector may choose FAT12 on a small but
+     * perfectly valid FAT16 partition. Try explicit allocation units if
+     * the automatic preview fails; never publish the wrong FAT width.
+     * All previews are non-mutating. Preserve the upstream default when
+     * it already produces valid FAT16 geometry. */
+    uint32_t candidate=cluster_bytes;
+    int preview_ok=0;
+    for (unsigned attempt=0;attempt<10u;++attempt) {
+        options.au_size=candidate;
+        preview_boot_seen=0;
+        format_preview=1;
+        if (f_mkfs("0:",&options,work,sizeof work)==FR_OK &&
+            preview_matches_format()) {
+            preview_ok=1;
+            break;
+        }
+        if (cluster_bytes) break;
+        if (!candidate) candidate=device.sector_bytes;
+        else {
+            if (candidate>(uint64_t)device.sector_bytes*64u) break;
+            candidate*=2u;
+        }
+    }
+    if (!preview_ok) goto done;
     format_preview=0;
     memset(work,0,device.sector_bytes);
     if(disk_write(0,work,1u,1u)!=RES_OK ||
