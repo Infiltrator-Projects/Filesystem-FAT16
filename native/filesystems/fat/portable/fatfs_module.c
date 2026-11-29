@@ -886,6 +886,7 @@ static struct {
     uintptr_t serial;       /* Never recycle opaque Common mount handles. */
     uintptr_t active_handle;
     int mounted;
+    int header_quarantine,repair_scope;
     int journal_present,mutation_fault,status_active;
     IfsClassicFatVolume status_geometry;
     uint64_t mount_recovered;
@@ -899,6 +900,7 @@ static unsigned handle_count,dir_handle_count;
 static int common_handle_writable(void)
 {
     return common_session.mounted && !common_session.mutation_fault &&
+           (!common_session.header_quarantine || common_session.repair_scope) &&
            !common_session.reloc_plan &&
            !(common_session.host.capabilities & IFS_FS_HOST_READ_ONLY) &&
            (common_session.host.capabilities & IFS_FS_HOST_EXCLUSIVE) &&
@@ -931,7 +933,8 @@ static int common_guarded_flush(void *context)
 }
 static int common_session_valid(void *context)
 {
-    return common_session.mounted && !common_session.mutation_fault && common_session.active_handle != 0u &&
+    return common_session.mounted && !common_session.mutation_fault &&
+           (!common_session.header_quarantine || common_session.repair_scope) && common_session.active_handle != 0u &&
            (uintptr_t)context == common_session.active_handle;
 }
 /* Enforce volume-relative absolute paths, without traversal or FatFs drive
@@ -1005,6 +1008,24 @@ static int fat_boot_state(const IfsFsHostRuntimeV2 *h,int dirty)
     return h->flush(h->context)?IFS_FS_IO_ERROR:IFS_FS_OK;
 }
 
+/* Damaged primary headers must not turn a repairable filesystem into an
+ * unrecognised volume. Quarantine ordinary operations until an explicit
+ * repair completes and the caller remounts. Do not select data from a
+ * secondary table merely because its header looks valid. */
+static int primary_header_status(const IfsFsHostRuntimeV2 *h,const IfsClassicFatVolume *g,int *bad)
+{
+    uint8_t boot[512],raw[4];
+    int rc=ifs_fs_host_read_bytes_v2(h,0,boot,sizeof boot);if(rc!=IFS_FS_OK)return rc;
+    rc=ifs_fs_host_read_bytes_v2(h,g->fat_offset,raw,sizeof raw);if(rc!=IFS_FS_OK)return rc;
+#if IFS_FATFS_ONLY == 12
+    if(!fj_u16(boot+11)){*bad=0;return IFS_FS_OK;} /* strict DOS 1.x probe */
+    *bad=raw[0]!=boot[21] || (raw[1]&15u)!=15u ||
+         (((unsigned)raw[1]>>4)|((unsigned)raw[2]<<4))<0xff8u;
+#else
+    *bad=raw[0]!=boot[21] || raw[1]!=0xffu || (fj_u16(raw+2)|0xc000u)<0xfff8u;
+#endif
+    return IFS_FS_OK;
+}
 static int common_mount(const IfsFsHostRuntimeV2 *host, void **context,
                         IfsFsVolumeInfoV2 *info)
 {
@@ -1028,6 +1049,9 @@ static int common_mount(const IfsFsHostRuntimeV2 *host, void **context,
     int journal_present=0;uint64_t recovered=0u;
     int journal_rc=fj_mount(host,&geometry,&journal_present,&recovered);
     if(journal_rc!=IFS_FS_OK)return journal_rc;
+    int bad=0,header_rc=primary_header_status(host,&geometry,&bad);
+    if(header_rc!=IFS_FS_OK)return header_rc;
+    common_session.header_quarantine=bad;common_session.repair_scope=0;
     /* Common V2 hosts can omit later optional fields. Never read beyond
      * the caller's declared prefix; retain only bytes this session owns. */
     size_t host_bytes=host->structure_bytes<sizeof(common_session.host) ?
@@ -1052,7 +1076,7 @@ static int common_mount(const IfsFsHostRuntimeV2 *host, void **context,
             common_read_failure:IFS_FS_IO_ERROR;
     }
     common_session.status_active=0;
-    if(!(host->capabilities&IFS_FS_HOST_READ_ONLY) &&
+    if(!bad && !(host->capabilities&IFS_FS_HOST_READ_ONLY) &&
        (host->capabilities&IFS_FS_HOST_EXCLUSIVE) &&
        (host->capabilities&IFS_FS_HOST_DURABLE) && host->write_at && host->flush){
         /* No cached native FAT sector may predate the status change.
@@ -1749,6 +1773,7 @@ static int guarded_common_v2_repair(void *context,uint32_t flags,uint64_t *repai
 {
     if(repairs)*repairs=0u;
     if(!v2_enter_volume(context))return IFS_FS_BUSY;
+    common_session.repair_scope=1;
     int rc=common_v2_repair(context,flags,repairs);
     if(!flags && !fat_repair_copy && repairs && common_session_valid(context) && common_writable() &&
        (rc==IFS_FS_CORRUPT || rc==IFS_FS_UNSUPPORTED))
@@ -1759,13 +1784,17 @@ static int guarded_common_v2_repair(void *context,uint32_t flags,uint64_t *repai
         if(rc==IFS_FS_OK){*repairs+=fixed;rc=common_v2_check(context,0,&remaining);}
         if(rc==IFS_FS_OK && remaining)rc=IFS_FS_CORRUPT;
     }
+    common_session.repair_scope=0;
     return v2_leave_operation(rc);
 }
 static int guarded_common_v2_check(void *context,uint32_t flags,uint64_t *errors)
 {
     if(errors)*errors=0u;
     if(!v2_enter_volume(context))return IFS_FS_BUSY;
-    return v2_leave_operation(common_v2_check(context,flags,errors));
+    common_session.repair_scope=1;
+    int rc=common_v2_check(context,flags,errors);
+    common_session.repair_scope=0;
+    return v2_leave_operation(rc);
 }
 
 __attribute__((used,section(".ifsmeta")))
