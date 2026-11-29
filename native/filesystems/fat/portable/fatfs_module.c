@@ -46,6 +46,8 @@ static FATFS volume;
 static int selected;
 static int bound;
 static uint16_t short_codepage=437u;
+static int32_t fat_civil_offset_minutes;
+static uint32_t fat_repair_copy;
 static int format_preview;
 static int preview_boot_seen;
 static uint8_t preview_boot[512];
@@ -684,7 +686,7 @@ static int common_flush(void *context)
     return host->flush(host->context);
 }
 /* FAT stores civil time without a timezone. Common V2 provides Unix
- * epoch nanoseconds; encode UTC consistently in every runtime profile.
+ * epoch nanoseconds; the optional mount policy defines civil minus UTC.
  * Clamp to FAT's representable years and floor to its two-second tick.
  * Older hosts without a clock retain the documented 1980 fallback. */
 static uint32_t common_timestamp(void *context)
@@ -693,9 +695,10 @@ static uint32_t common_timestamp(void *context)
     const uint32_t epoch=(1u<<21)|(1u<<16);
     if (!host || !(host->capabilities&IFS_FS_HOST_CLOCK) || !host->realtime_ns)
         return epoch;
-    const uint64_t seconds=host->realtime_ns(host->context)/UINT64_C(1000000000);
-    if (seconds<UINT64_C(315532800)) return epoch;
-    if (seconds>=UINT64_C(4354819200))
+    const int64_t seconds=(int64_t)(host->realtime_ns(host->context)/UINT64_C(1000000000))+
+        (int64_t)fat_civil_offset_minutes*60;
+    if (seconds<INT64_C(315532800)) return epoch;
+    if (seconds>=INT64_C(4354819200))
         return (127u<<25)|(12u<<21)|(31u<<16)|(23u<<11)|(59u<<5)|29u;
     uint32_t days=(uint32_t)(seconds/86400u);
     uint32_t year=1970u, month=1u, day_seconds=(uint32_t)(seconds%86400u);
@@ -721,10 +724,25 @@ static uint32_t common_timestamp(void *context)
  * No selection survives into a subsequent unrelated mount. */
 static int common_select_codepage(const IfsFsHostRuntimeV2 *host)
 {
+    /* Canonical Common V2 provider options: four native-endian 32-bit
+     * words (version 1, signed UTC offset minutes, 1-based repair FAT
+     * copy or 0 for automatic, reserved zero). Copy the values; never
+     * keep a borrowed options pointer as mutable provider state. */
+    const void *data=NULL;uint32_t bytes=0,options[4]={0};
+    int rc=ifs_fs_host_options_v2(host,FS_ID,&data,&bytes);
+    int32_t offset=0;uint32_t copy=0;
+    if(rc==IFS_FS_OK){
+        if(bytes!=sizeof options)return IFS_FS_INVALID;
+        memcpy(options,data,sizeof options);
+        memcpy(&offset,&options[1],sizeof offset);copy=options[2];
+        if(options[0]!=1u || options[3] || offset< -1440 || offset>1440 || copy>4u)
+            return IFS_FS_INVALID;
+    }else if(rc!=IFS_FS_NOT_FOUND)return rc;
     uint32_t page=ifs_fs_host_legacy_codepage_v2(host);
     if(!page)page=437u;
     if(page>UINT16_MAX || f_setcp((WORD)page)!=FR_OK)return IFS_FS_UNSUPPORTED;
     short_codepage=(uint16_t)page;
+    fat_civil_offset_minutes=offset;fat_repair_copy=copy;
     return IFS_FS_OK;
 }
 static int common_format(const IfsFsHostRuntimeV2 *host, uint32_t variant,
@@ -1549,6 +1567,7 @@ static int common_v2_repair(void *context,uint32_t flags,uint64_t *repairs)
        h->logical_sector_bytes!=device.sector_bytes ||
        h->physical_sector_bytes!=device.sector_bytes)return IFS_FS_UNSUPPORTED;
     if(volume.n_fats<2u)return IFS_FS_UNSUPPORTED;
+    if(fat_repair_copy>volume.n_fats)return IFS_FS_INVALID;
     uint64_t errors=0u;
     int rc;
     const uint32_t per=device.sector_bytes/2u;
@@ -1558,6 +1577,7 @@ static int common_v2_repair(void *context,uint32_t flags,uint64_t *repairs)
     uint8_t primary[4096],secondary[4096];
     uint32_t authority=UINT32_MAX;
     for(uint32_t copy=0u;copy<volume.n_fats;++copy){
+        if(fat_repair_copy && copy+1u!=fat_repair_copy)continue;
         rc=check_volume(context,0u,&errors,0,copy);
         if(h->log){
             if(rc!=IFS_FS_OK)h->log(h->context,2u,copy?"FAT16 secondary candidate scan failed":"FAT16 primary candidate scan failed");
@@ -1642,7 +1662,7 @@ static int guarded_common_v2_repair(void *context,uint32_t flags,uint64_t *repai
     if(repairs)*repairs=0u;
     if(!v2_enter_operation())return IFS_FS_BUSY;
     int rc=common_v2_repair(context,flags,repairs);
-    if(!flags && repairs && common_session_valid(context) && common_writable() &&
+    if(!flags && !fat_repair_copy && repairs && common_session_valid(context) && common_writable() &&
        (rc==IFS_FS_CORRUPT || rc==IFS_FS_UNSUPPORTED))
         rc=fr_repair_chains(context,repairs);
     if(rc==IFS_FS_OK && !flags && repairs){
@@ -1992,7 +2012,7 @@ static const IfsFsFormatProfileOpsV2 format_profile_ops={
     .get_default=default_format_profile
 };
 /* Classic FAT stores civil timestamps, not POSIX ownership or change time.
- * Use the same UTC interpretation as common_timestamp; zero marks an absent
+ * Apply the same civil-time offset as common_timestamp; zero marks an absent
  * creation/access date. DOS attributes are returned without fabricated mode,
  * uid or gid. Creation precision is 10 ms, modification 2 s, access one day. */
 static int fat_meta_leap(unsigned y)
@@ -2015,12 +2035,15 @@ static int64_t fat_meta_decode(WORD date,WORD time,BYTE fraction)
     for(unsigned i=1u;i<m;++i)days+=fat_meta_month_days(y,i);
     days+=d-1u;
     return (int64_t)((days*86400u+h*3600u+min*60u+s)*UINT64_C(1000000000)
-                      +(uint64_t)fraction*UINT64_C(10000000));
+                      +(uint64_t)fraction*UINT64_C(10000000))-
+        (int64_t)fat_civil_offset_minutes*INT64_C(60000000000);
 }
 static int fat_meta_encode(int64_t ns,WORD *date,WORD *time,BYTE *fraction)
 {
-    if(ns<INT64_C(315532800000000000) || ns>=INT64_C(4354819200000000000))
+    const int64_t delta=(int64_t)fat_civil_offset_minutes*INT64_C(60000000000);
+    if(ns<INT64_C(315532800000000000)-delta || ns>=INT64_C(4354819200000000000)-delta)
         return IFS_FS_INVALID;
+    ns+=delta;
     uint64_t sec=(uint64_t)ns/UINT64_C(1000000000);
     unsigned days=(unsigned)(sec/86400u),tod=(unsigned)(sec%86400u);
     unsigned y=1970u,m=1u;
