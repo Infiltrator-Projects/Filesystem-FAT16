@@ -36,7 +36,7 @@ BT /F2 22 Tf 43 784 Td (FAT16 - technical reference) Tj ET
 0.08 0.14 0.20 rg BT /F1 11 Tf 43 567 Td (10. Implementation and qualification boundary) Tj ET
 0.08 0.14 0.20 rg BT /F1 11 Tf 43 551 Td (11. Historical patents and sources) Tj ET
 0.08 0.14 0.20 rg BT /F1 11 Tf 43 535 Td (12. Version 1.0.0 - native qualification) Tj ET
-0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Version 1.0.0 | FAT16 | 1 / 13) Tj ET
+0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Version 1.0.1 | FAT16 | 1 / 13) Tj ET
 endstream
 endobj
 8 0 obj
@@ -62,7 +62,7 @@ BT /F2 22 Tf 43 784 Td (FAT16 - technical reference) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 556 Td (for FAT16B; 0x0E denotes LBA FAT16, introduced with Windows 95-era access. These) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 542 Td (are not new FAT entry widths. When geometry is valid, a modern FAT16 engine can) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 528 Td (interpret the original or later BPB; no blanket pre-DOS compatibility is implied.) Tj ET
-0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Version 1.0.0 | FAT16 | 2 / 13) Tj ET
+0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Version 1.0.1 | FAT16 | 2 / 13) Tj ET
 endstream
 endobj
 10 0 obj
@@ -89,7 +89,7 @@ BT /F2 22 Tf 43 784 Td (FAT16 - technical reference) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 552 Td (file-length field is bounded at 4 GiB-1 but the volume may constrain files further.) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 538 Td (Historical FAT16+ proposals and NT/EDR-DOS large-cluster variants require separate) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 524 Td (qualification.) Tj ET
-0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Version 1.0.0 | FAT16 | 3 / 13) Tj ET
+0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Version 1.0.1 | FAT16 | 3 / 13) Tj ET
 endstream
 endobj
 12 0 obj
@@ -115,7 +115,7 @@ BT /F2 22 Tf 43 784 Td (FAT16 - technical reference) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 566 Td (root slot is not a free data cluster. MBR type 0x04/0x06/0x0E does not override) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 552 Td (BPB-derived type. Preserve reserved bits and report disagreements among FAT) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 538 Td (copies. A 0xFFFF link is EOC, not cluster 65535.) Tj ET
-0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Version 1.0.0 | FAT16 | 4 / 13) Tj ET
+0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Version 1.0.1 | FAT16 | 4 / 13) Tj ET
 endstream
 endobj
 14 0 obj
@@ -138,7 +138,7 @@ BT /F2 22 Tf 43 784 Td (FAT16 - technical reference) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 608 Td (at directory offset 0x14 as FAT32 high cluster bits. Root entries are fixed at) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 594 Td (format time; the following section derives the root region size. Validate FAT) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 580 Td (copies before reading/writing.) Tj ET
-0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Version 1.0.0 | FAT16 | 5 / 13) Tj ET
+0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Version 1.0.1 | FAT16 | 5 / 13) Tj ET
 endstream
 endobj
 16 0 obj
@@ -181,7 +181,7 @@ BT /F2 22 Tf 43 784 Td (FAT16 - technical reference) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 310 Td (sector 289+98*4=681. The final partial region is not an extra allocatable) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 296 Td (cluster. The fixed root has at most 512 physical slots; long names use multiple) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 282 Td (slots, so root exhaustion can occur despite free data space.) Tj ET
-0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Version 1.0.0 | FAT16 | 6 / 13) Tj ET
+0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Version 1.0.1 | FAT16 | 6 / 13) Tj ET
 endstream
 endobj
 18 0 obj
@@ -212,7 +212,7 @@ BT /F2 22 Tf 43 784 Td (FAT16 - technical reference) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 496 Td (granularity one day; modification 2s; create increments 10ms where supported. No) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 482 Td (stored timezone in classic FAT. Preserve unknown/reserved fields as applicable to) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 468 Td (explicit profiles.) Tj ET
-0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Version 1.0.0 | FAT16 | 7 / 13) Tj ET
+0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Version 1.0.1 | FAT16 | 7 / 13) Tj ET
 endstream
 endobj
 20 0 obj
@@ -239,7 +239,7 @@ BT /F2 22 Tf 43 784 Td (FAT16 - technical reference) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 552 Td (implementation/OS-specific. Preserve associated LFN records through rename/delete) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 538 Td (and detect orphaned entries. Historical UCS-2 terminology differs from UTF-16) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 524 Td (surrogate handling. Short-case bits do not encode arbitrary mixed case.) Tj ET
-0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Version 1.0.0 | FAT16 | 8 / 13) Tj ET
+0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Version 1.0.1 | FAT16 | 8 / 13) Tj ET
 endstream
 endobj
 22 0 obj
@@ -267,7 +267,7 @@ BT /F2 22 Tf 43 784 Td (FAT16 - technical reference) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 538 Td (profiles. FATX \(Xbox 2001\) uses incompatible boot and 64-byte directory records;) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 524 Td (Turbo FAT is a NetWare derivative. FAT+ draft \(2007\) is not baseline FAT16/32. Do) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 510 Td (not claim support or silently reformat any of these formats.) Tj ET
-0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Version 1.0.0 | FAT16 | 9 / 13) Tj ET
+0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Version 1.0.1 | FAT16 | 9 / 13) Tj ET
 endstream
 endobj
 24 0 obj
@@ -320,7 +320,7 @@ BT /F2 22 Tf 43 784 Td (FAT16 - technical reference) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 152 Td (checker output. Distinguish bytes logically visible from allocation slack.) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 138 Td (Preserve native timestamps, name aliases, attributes and directory identity; do) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 124 Td (not repair a conflicting allocation by assuming the first claimant is correct.) Tj ET
-0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Version 1.0.0 | FAT16 | 10 / 13) Tj ET
+0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Version 1.0.1 | FAT16 | 10 / 13) Tj ET
 endstream
 endobj
 26 0 obj
@@ -348,7 +348,7 @@ BT /F2 22 Tf 43 784 Td (FAT16 - technical reference) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 528 Td (evidence is not a current support claim.) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 504 Td (Historical source reference:) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 490 Td (https://github.com/Infiltrator-Projects/Filesystem-FAT16/tree/a7e9ace9877b .) Tj ET
-0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Version 1.0.0 | FAT16 | 11 / 13) Tj ET
+0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Version 1.0.1 | FAT16 | 11 / 13) Tj ET
 endstream
 endobj
 28 0 obj
@@ -375,7 +375,7 @@ BT /F2 22 Tf 43 784 Td (FAT16 - technical reference) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 552 Td (; ECMA-107, 2nd edition, June 1995,) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 538 Td (https://ecma-international.org/publications-and-standards/standards/ecma-107/ .) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 524 Td (Historical nonstandard profiles are not normative for the Microsoft EFI format.) Tj ET
-0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Version 1.0.0 | FAT16 | 12 / 13) Tj ET
+0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Version 1.0.1 | FAT16 | 12 / 13) Tj ET
 endstream
 endobj
 30 0 obj
@@ -404,7 +404,7 @@ BT /F2 22 Tf 43 784 Td (FAT16 - technical reference) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 448 Td (Native FAT16 supported profiles only. Physical power loss, unqualified OEM) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 434 Td (variants and actual consumer deployment remain separate. Generic amd64 DEB and) Tj ET
 0.08 0.14 0.20 rg BT /F3 10 Tf 43 420 Td (source-first native RUN; no production kernel or FUSE path.) Tj ET
-0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Version 1.0.0 | FAT16 | 13 / 13) Tj ET
+0.2 0.3 0.4 rg BT /F1 9 Tf 43 32 Td (Version 1.0.1 | FAT16 | 13 / 13) Tj ET
 endstream
 endobj
 xref
