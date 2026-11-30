@@ -70,6 +70,10 @@ provider defaults to a deterministic UTC civil-time mapping. The optional
 provider configuration below selects the civil-time offset explicitly,
 without changing the FAT on-media representation or field precision.
 
+## Original DOS naming and explicit VFAT
+
+New names default to lossless OEM 8.3 directory entries, with uppercase on-media names, zero NT lowercase flags and no LFN records. DOS device names are rejected. Existing foreign VFAT entries remain readable and writable by their existing names. To create native Windows 95+ LFNs explicitly, use the 16-byte provider options block with version 3 and word 3 (zero-based) set to 1; zero selects original DOS. The same version is accepted with the 28-byte format-only geometry suffix. No naming policy is recorded on disk; each mount selects it independently. Existing version 1 and 2 options retain their layout and use original DOS naming.
+
 ## Canonical Common V2 mount options
 
 With the Common V2 provider-options suffix, set `options_format_id` to `fat16` and supply 16 native-endian bytes: four 32-bit words: version (1), signed civil-minus-UTC minutes (-1440 through 1440, default 0), repair FAT copy (0 automatic or 1-based copy number), reserved zero. The provider validates and copies these settings before mounting or formatting. On-media timestamps use the selected civil time; metadata remains UTC Unix epoch nanoseconds. The setting is fixed for the mount (no implicit host timezone or DST guess). Explicit repair selection is opt-in and the selected copy must pass independent allocation ownership checks. Without a selection, different consistent FAT copies remain an error. The provider never silently chooses one. No legacy ABI or runtime dependency is introduced.
@@ -88,7 +92,7 @@ The independent hosted and embedded-profile tests verify no-space no-mutation, r
 
 ### Explicit native formatting geometry
 
-For VOLUME.format only, a 28-byte Common V2 options block uses seven native-endian 32-bit words: version 2, signed civil-minus-UTC minutes, repair FAT copy, reserved zero, allocation unit in bytes, root directory entry count, FAT copy count. Zero in any of the final three fields selects the native default. Units must be a power of two between one and 128 logical sectors; root entries must occupy complete sectors, at most 32768; one through four FAT copies are supported. Explicit choices are verified against the non-mutating BPB preview. Version 1 mount options remain unchanged. Format profile bounds no longer imply a fixed required device size.
+For VOLUME.format only, a 28-byte Common V2 options block uses seven native-endian 32-bit words: version 2, signed civil-minus-UTC minutes, repair FAT copy, reserved zero, allocation unit in bytes, root directory entry count, FAT copy count. Zero in any of the final three fields selects the native default. Units must be a power of two between one logical sector and 32768 bytes; root entries must occupy complete sectors, at most 32768; one through four FAT copies are supported. Explicit choices are verified against the non-mutating BPB preview. Version 1 mount options remain unchanged. Format profile bounds no longer imply a fixed required device size.
 
 Ordered maintenance works with matching logical sectors even where physical sectors are larger. The redo protocol is restricted to its safe independent-header geometry; clean journals on mixed-sector media use conventional ordered relocation. Pending legacy transactions require the original safe replay geometry. Repair now combines chain, namespace and orphan recovery without freeing disconnected payloads. Every FAT copy participates in relocation validation and checkpointing.
 
