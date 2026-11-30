@@ -1,0 +1,29 @@
+name: Prune verified merged development branch
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/prune-verified-merged-branch.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  prune:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Remove only the audited, fully merged development ref
+        shell: bash
+        run: |
+          set -euo pipefail
+          ref='refs/heads/development/qualification-simplification'
+          expected='4a9ccb8f3ddf228cc876e49db7c6dc1f31bb3c29'
+          actual="$(git ls-remote origin "$ref" | cut -f1)"
+          if [ -z "$actual" ]; then exit 0; fi
+          test "$actual" = "$expected"
+          git fetch origin "$ref" refs/heads/main
+          git merge-base --is-ancestor "$expected" origin/main
+          git push --force-with-lease="$ref:$expected" origin ":$ref"
+          test -z "$(git ls-remote origin "$ref")"
