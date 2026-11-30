@@ -997,7 +997,7 @@ static int common_format(const IfsFsHostRuntimeV2 *host, uint32_t variant,
     IfsFatV2ProbeIo probe_io={host,IFS_FS_OK};
     IfsClassicFatIo input={common_probe_read,&probe_io,host->volume_bytes};
     if(ifs_classic_fat_probe(&input,&geometry)!=0)return IFS_FS_CORRUPT;
-    return fj_initialize(host,&geometry);
+    return fj_validate_native_format(host,&geometry);
 }
 static int guarded_common_format(const IfsFsHostRuntimeV2 *host, uint32_t variant,
                          const char *volume_label, uint32_t flags)
