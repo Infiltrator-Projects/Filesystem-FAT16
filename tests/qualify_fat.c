@@ -21,6 +21,7 @@
 typedef struct {max_align_t alignment;size_t n;} Mem;
 typedef struct {uint8_t *bytes;size_t size,live,peak;unsigned sector,reads,writes,allocs;} Disk;
 static unsigned width;
+static int historical_metrics;
 static const IfsFsCoreOpsV2 *core;
 static const IfsFsVolumeOpsV2 *vol;
 static const IfsFsAllocationOpsV2 *allocation;
@@ -75,8 +76,8 @@ typedef struct {uint32_t b,unit,clusters,roots,copies,fat_bytes;uint64_t fat,roo
 static Layout geometry(const Disk *d){
     const uint8_t *p=d->bytes;unsigned b=le16(p+11),spc=p[13],reserved=le16(p+14),copies=p[16],roots=le16(p+17),f=le16(p+22),total=le16(p+19);
     if(!total)total=le32(p+32);
-    assert(p[510]==0x55&&p[511]==0xaa&&b==d->sector&&spc&&!(spc&(spc-1u))&&reserved==1u&&copies&&roots&&f);
-    assert(memcmp(p+3,"IFSJFAT",7u)!=0);
+    assert(p[510]==0x55&&p[511]==0xaa&&b==d->sector&&spc&&!(spc&(spc-1u))&&reserved&&copies&&roots&&f);
+    if(!historical_metrics){assert(reserved==1u);assert(memcmp(p+3,"IFSJFAT",7u)!=0);}
     uint64_t fat=(uint64_t)reserved*b,root=fat+(uint64_t)copies*f*b,data=root+(uint64_t)((roots*32u+b-1u)/b)*b,end=(uint64_t)total*b;
     assert(data<end&&end<=d->size);
     unsigned clusters=(unsigned)((end-data)/(b*spc));
@@ -257,6 +258,7 @@ int main(int argc,char **argv){
     if(argc==5)repair_image(argv[3],argv[4]);
     else if(argc==6)exchange(argv[3],argv[4],argv[5]);
     else if(!strcmp(argv[3],"--metrics"))metrics();
+    else if(!strcmp(argv[3],"--historical-metrics")){historical_metrics=1;metrics();}
     else if(!strcmp(argv[3],"--check")){
         operations();metrics();for(unsigned i=0;i<2;i++){Disk d=disk(i?4096:512,0);IfsFsHostRuntimeV2 h=host(&d,0);OK(vol->format(&h,width,"MODEL",0));model(&d,1000,0x82b45u+i);}
     }else if(!strcmp(argv[3],"--stress")){
