@@ -4,7 +4,7 @@ Current qualification is governed by the [release workflow](../.github/workflows
 
 **Completion standard:** [one FAT16.so shared across consumers](ONE_MODULE_END_STATE.md). Boot's actual SO loading/Linux handoff and Defragmenter's unchanged write/recovery host are now exercised against identical module bytes. Kernel SO mount/root behavior and physical firmware remain separate acceptance gates.
 
-## Shared-module integration
+## Historical shared-module integration evidence
 
 Boot's `tests/run-so-tests.sh` validates the matching generic ABI header,
 malformed ELF rejection and the production UEFI file adapter against independent
@@ -26,7 +26,7 @@ These process-interruption tests do not simulate physical power loss.
 1. Source copied: import hash, local source files and preserved notices, but NO functional qualification.
 2. Build: native compiler produces an ELF DYN `FAT16.so` with no unexpected dynamic dependencies.
 3. ABI: correct width metadata, the sole Common V2 interface, no substitution by another format.
-4. Fixture: current `tests/fat16_module_test.c` runs against the exact standalone shared object on an in-memory volume.
+4. Fixture: the current `tests/qualify_fat.c` model and independent exchange/corruption oracle exercise the exact standalone shared object. Earlier fixture names below are historical evidence.
 5. Integration: Defragmenter uses the Common V2 provider to map, relocate and recover disposable independently formatted FAT images, including interrupted-journal stages and independent post-verification.
 6. Packaging: inspect exact owned paths in the Debian archive; install the native `.run`, verify native package version, source revision, build profile and module/PDF SHA-256, and ensure the other format remains unchanged.
 7. Hardware: physical removable media, supported distributions/kernels and actual UEFI firmware testing. CI and QEMU are not substitutes for hardware evidence.
@@ -38,6 +38,8 @@ The aggressive native installer compiles a temporary instrumented shared object 
 The training data does not cover every defragmentation or crash-recovery path, and successful optimisation flags do not establish a measured performance improvement.
 
 ## CI contract
+
+The following legacy test descriptions preserve earlier evidence, not the current test regime. See the v1.0.0 scope below and [current tests](../tests/README.md).
 
 `tests/fat16_complete_test.py` checks V5 against independent raw directory/BPB
 oracles, dosfstools and mtools, plus exact cluster boundaries, 32 geometry
@@ -68,4 +70,4 @@ Qualification is established by the exact-commit workflow, not this text.
 
 ## Version 1.0.0 — qualified native scope
 
-The replacement model in tests/qualify_fat.c and rewritten independent canonical exchange and corruption oracle replace the retired monolithic test program. Firmware-loader and package integration gates remain separately mandatory. The namespace checker now uses a one-bit visitation map, demand-sized directory queue and bounded batched reads. On the same 71-directory fixture, peak additional host allocation fell from 94,291 to 50,450 bytes (46.5%); host reads fell from 204 to 198. Run 46252602057 established 200,000 model operations, eight independent concurrent mounts and 16,000 operations, 512/4096-byte host sectors, native media exchange and OVMF execution. The final replacement suite and exact merged revision must pass their own release gates. Supported FAT16 native semantics are unchanged; actual physical power-loss endurance, unusual OEM media beyond qualified fixtures and deployed BOOT/consumer integration remain separate. Release artifacts are the generic amd64 DEB and source-first native RUN, not a kernel driver or FUSE implementation.
+The replacement model in tests/qualify_fat.c and rewritten independent canonical exchange and corruption oracle replace the retired monolithic test program. Firmware-loader and package integration gates remain separately mandatory. The namespace checker now uses a one-bit visitation map, demand-sized directory queue and bounded batched reads. On the same 71-directory fixture, peak additional host allocation fell from 94,291 to 50,450 bytes (46.5%); host reads fell from 204 to 198. Run 46252602057 established 200,000 model operations, eight independent concurrent mounts and 16,000 operations, 512/4096-byte host sectors, native media exchange and OVMF execution. The [v1.0.0 release](https://github.com/Infiltrator-Projects/Filesystem-FAT16/releases/tag/v1.0.0) is published; subsequent revisions require their own release gates. Supported FAT16 native semantics are unchanged; actual physical power-loss endurance, unusual OEM media beyond qualified fixtures and deployed BOOT/consumer integration remain separate. Release artifacts are the generic amd64 DEB and source-first native RUN, not a kernel driver or FUSE implementation.
