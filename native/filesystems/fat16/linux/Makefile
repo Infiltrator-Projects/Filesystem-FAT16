@@ -7,8 +7,8 @@ obj-$(CONFIG_FAT_FS) += fat.o
 obj-$(CONFIG_VFAT_FS) += vfat.o
 obj-$(CONFIG_MSDOS_FS) += msdos.o
 
-fat-y := cache.o dir.o fatent.o file.o inode.o misc.o nfs.o
-vfat-y := namei_vfat.o
-msdos-y := namei_msdos.o
+fat-y := fat16_linux_cache.o fat16_linux_dir.o fat16_linux_fatent.o fat16_linux_file.o fat16_linux_inode.o fat16_linux_misc.o fat16_linux_nfs.o
+vfat-y := fat16_linux_namei_vfat.o
+msdos-y := fat16_linux_namei_msdos.o
 
 
