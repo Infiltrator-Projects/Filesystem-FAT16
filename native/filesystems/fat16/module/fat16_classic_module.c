@@ -6,18 +6,8 @@
  * dependencies to enable one self-contained, read-only format module.
  */
 #include "fat16_classic_module.h"
-#ifndef IFS_CLASSIC_FAT_BITS
-#error "Build one FAT variant at a time via its explicit format wrapper"
-#endif
-#if IFS_CLASSIC_FAT_BITS == 12
-#define IFS_CLASSIC_FAT_ID "fat12"
-#define IFS_CLASSIC_FAT_NAME "FAT12"
-#elif IFS_CLASSIC_FAT_BITS == 16
 #define IFS_CLASSIC_FAT_ID "fat16"
 #define IFS_CLASSIC_FAT_NAME "FAT16"
-#else
-#error "Only independently qualified FAT12 and FAT16 are supported"
-#endif
 
 
 
@@ -68,15 +58,9 @@ int ifs_classic_fat_probe(const IfsClassicFatIo *io, IfsClassicFatVolume *v)
 
     const uint64_t clusters = (total - before_data) / spc;
     /* Format classification depends on cluster COUNT, never FAT16 string. */
-#if IFS_CLASSIC_FAT_BITS == 12
-    if (clusters == 0 || clusters >= 4085u ||
-        ((uint64_t)spf * bps * 2u) / 3u <= clusters + 1u)
-        return -1;
-#else
     if (clusters < 4085u || clusters >= 65525u ||
         (uint64_t)spf * bps / 2u <= clusters + 1u)
         return -1;
-#endif
     const uint64_t root_start =
         ((uint64_t)reserved + (uint64_t)copies * spf) * bps;
     const uint64_t data_start = before_data * bps;
@@ -107,11 +91,7 @@ int ifs_classic_fat_probe(const IfsClassicFatIo *io, IfsClassicFatVolume *v)
         uint64_t at=result.fat_offset+(uint64_t)copy*spf*bps;
         if(bounded_read(io,at,first,sizeof first)!=0)return -1;
         if(first[0]!=boot[21])continue;
-#if IFS_CLASSIC_FAT_BITS == 12
-        if((first[1]&15u)!=15u || ((uint16_t)(first[1]>>4)|((uint16_t)first[2]<<4))<0xff8u)continue;
-#else
         if(first[1]!=0xffu || (le16(first+2)|0xc000u)<0xfff8u)continue;
-#endif
         valid=1;break;
     }
     if(!valid)return -1;
@@ -123,27 +103,14 @@ static int fat_entry(const IfsClassicFatIo *io, const IfsClassicFatVolume *v,
 {
     if (!v || !next || cluster < 2u || cluster > v->cluster_count + 1u)
         return -1;
-#if IFS_CLASSIC_FAT_BITS == 12
-    const uint64_t offset = v->fat_offset +
-                            (uint64_t)cluster + (uint64_t)cluster / 2u;
-#else
     const uint64_t offset = v->fat_offset + (uint64_t)cluster * 2u;
-#endif
     if (offset + 2u > v->fat_offset +
                      (uint64_t)v->sectors_per_fat * v->bytes_per_sector)
         return -1;
     uint8_t pair[2];
     if (bounded_read(io, offset, pair, sizeof pair) != 0)
         return -1;
-#if IFS_CLASSIC_FAT_BITS == 12
-    *next = (cluster & 1u)
-        ? (uint16_t)(((uint16_t)pair[0] >> 4) |
-                     ((uint16_t)pair[1] << 4))
-        : (uint16_t)((uint16_t)pair[0] |
-                     (((uint16_t)pair[1] & 0x0fu) << 8));
-#else
     *next = le16(pair);
-#endif
     return 0;
 }
 int ifs_classic_fat_root_file(const IfsClassicFatIo *io, const IfsClassicFatVolume *v,
@@ -208,19 +175,11 @@ int ifs_classic_fat_root_file_fragments(const IfsClassicFatIo *io, const IfsClas
         uint16_t next;
         if (fat_entry(io, v, cluster, &next) != 0) return -1;
         if (i + 1u == count) {
-#if IFS_CLASSIC_FAT_BITS == 12
-            if (next < 0x0ff8u) return -1;
-#else
             if (next < 0xfff8u) return -1;
-#endif
             *fragments = runs;
             return 0;
         }
-#if IFS_CLASSIC_FAT_BITS == 12
-        if (next < 2u || next > v->cluster_count + 1u || next >= 0x0ff0u)
-#else
         if (next < 2u || next > v->cluster_count + 1u)
-#endif
             return -1;
         if (next != cluster + 1u) ++runs;
         cluster = next;

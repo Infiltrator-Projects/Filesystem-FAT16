@@ -44,15 +44,8 @@ static int v2_leave_operation(int rc)
 }
 
 
-#if defined(IFS_FATFS_ONLY) && IFS_FATFS_ONLY == 12
-#define REQUIRED_FS FS_FAT12
-#define FS_ID "fat12"
-#elif defined(IFS_FATFS_ONLY) && IFS_FATFS_ONLY == 16
 #define REQUIRED_FS FS_FAT16
 #define FS_ID "fat16"
-#else
-#error "Compile one FAT12 or FAT16 standalone module only"
-#endif
 
 static IfsFatfsIo device;
 static FATFS volume;
@@ -226,11 +219,7 @@ static int attach(const IfsFatfsIo *io)
         f_mount(&volume, "0:", 1) != FR_OK ||
         volume.fs_type != REQUIRED_FS || volume.n_fatent<3u ||
         !mounted_bounds_valid() ||
-#if IFS_FATFS_ONLY == 12
-        volume.n_fatent-2u>=4085u) {
-#else
         volume.n_fatent-2u>=65525u) {
-#endif
         (void)f_mount(0, "0:", 0);
         bound = 0;
         return -1;
@@ -531,14 +520,10 @@ static int preview_matches_format(void)
     overhead=(uint64_t)reserved+(uint64_t)fats*fat_sectors+root_sectors;
     if (sectors<=overhead || sectors>device.partition_bytes/bytes) return 0;
     clusters=(sectors-overhead)/sectors_per_cluster;
-#if IFS_FATFS_ONLY == 12
-    return clusters>0u && clusters<4085u;
-#else
     /* Do not create the two geometries that Windows fastfat can
      * misclassify as FAT12. Still recognize existing specification-valid
      * 4085/4086-cluster FAT16 media on mount. */
     return clusters>=4087u && clusters<65525u;
-#endif
 }
 /* Determine the real allocation domain from the non-mutating formatter
  * preview, not from a nominal floppy or hard-disk size. Scan every data
@@ -593,15 +578,8 @@ static int format_mark_bad(const IfsFsHostRuntimeV2 *h,const uint8_t *bad,uint32
         for(uint32_t n=0;n<clusters;++n){
             if(!(bad[n/8u]&(1u<<(n%8u))))continue;
             uint32_t c=n+2u;
-#if IFS_FATFS_ONLY == 12
-            uint32_t off=c+c/2u;
-            if(off+2u>span){rc=IFS_FS_CORRUPT;goto done;}
-            uint32_t old=fj_u16(table+off);
-            fj_p16(table+off,c&1u?(old&15u)|0xff70u:(old&0xf000u)|0xff7u);
-#else
             if(c*2u+2u>span){rc=IFS_FS_CORRUPT;goto done;}
             fj_p16(table+c*2u,0xfff7u);
-#endif
         }
         rc=ifs_fs_host_write_bytes_v2(h,at,table,span);if(rc!=IFS_FS_OK)break;
         if(h->flush(h->context)){rc=IFS_FS_IO_ERROR;break;}
@@ -1151,13 +1129,7 @@ static int primary_header_status(const IfsFsHostRuntimeV2 *h,const IfsClassicFat
     uint8_t boot[512],raw[4];
     int rc=ifs_fs_host_read_bytes_v2(h,0,boot,sizeof boot);if(rc!=IFS_FS_OK)return rc;
     rc=ifs_fs_host_read_bytes_v2(h,g->fat_offset,raw,sizeof raw);if(rc!=IFS_FS_OK)return rc;
-#if IFS_FATFS_ONLY == 12
-    if(!fj_u16(boot+11)){*bad=0;return IFS_FS_OK;} /* strict DOS 1.x probe */
-    *bad=raw[0]!=boot[21] || (raw[1]&15u)!=15u ||
-         (((unsigned)raw[1]>>4)|((unsigned)raw[2]<<4))<0xff8u;
-#else
     *bad=raw[0]!=boot[21] || raw[1]!=0xffu || (fj_u16(raw+2)|0xc000u)<0xfff8u;
-#endif
     return IFS_FS_OK;
 }
 static int common_mount(const IfsFsHostRuntimeV2 *host, void **context,
@@ -1976,13 +1948,8 @@ static const IfsFsCoreOpsV2 common_core={
     .create=guarded_common_create, .remove=guarded_common_remove,
     .rename=guarded_common_rename, .truncate=guarded_common_truncate
 };
-#if IFS_FATFS_ONLY == 16
 #define IFS_FAT_EOC_MIN 0xfff8u
 #define IFS_FAT_EOC_MAX 0xffffu
-#else
-#define IFS_FAT_EOC_MIN 0x0ffffff8u
-#define IFS_FAT_EOC_MAX 0x0fffffffu
-#endif
 /* Common V2 read-only DEFRAG MAP for the native FAT16/32 engine. A native FatFs FIL determines the
  * authoritative first cluster; its own get_fat() follows allocated blocks.
  * Validate the complete chain before accepting a map, including clusters
