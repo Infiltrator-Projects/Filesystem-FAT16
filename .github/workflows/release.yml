@@ -20,7 +20,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends build-essential binutils python3 dpkg-dev cmake dosfstools mtools
       - name: Compile and exercise exactly one shared object
         run: make check
-      - name: Validate v1.0.0 manual
+      - name: Validate versioned manual
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends poppler-utils

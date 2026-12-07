@@ -251,7 +251,7 @@ static void repair_image(const char *mode,const char *path){
     clean(v);unmount(&d,v);v=mount(&h);clean(v);unmount(&d,v);save(path,d.bytes,d.size);free(d.bytes);
 }
 
-/* A volume too large for native 32 KiB clusters must be rejected before
+/* A volume too large for native 64 KiB clusters must be rejected before
  * any destructive write. A small backing allocation intentionally catches
  * unexpected physical I/O; the host advertises the requested large geometry. */
 static void native_cluster_limit(void){
@@ -263,9 +263,22 @@ static void native_cluster_limit(void){
     for(size_t i=0;i<d.size;i++)assert(d.bytes[i]==0xa5);
     free(d.bytes);
     d=disk(512,0);h=host(&d,0);OK(vol->format(&h,width,"LIMIT",0));
-    Layout g=geometry(&d);assert(g.unit<=32768u);
+    Layout g=geometry(&d);assert(g.unit<=65536u);
     free(d.bytes);
-    puts("PASS: original FAT cluster ceiling and non-destructive geometry rejection");
+    /* Exact 2 GiB cap requires the extended cluster profile. */
+    for(unsigned sector=512u;sector<=4096u;sector*=2u){
+        d=disk(sector,(size_t)2u*1024u*1024u*1024u);h=host(&d,0);
+        h.physical_sector_bytes=4096u;
+        OK(vol->format(&h,16u,"LIMIT",0));
+        Layout layout=geometry(&d);assert(layout.unit==65536u);
+        uint32_t variant=0;OK(core->probe(&h,&variant));assert(variant==16u);
+        void *v=mount(&h);OK(core->create(v,"/LIMIT.BIN",IFS_FS_ENTRY_FILE));
+        uint8_t *data=malloc(66049u);assert(data);pattern(data,66049u,sector);
+        OK(core->write(v,"/LIMIT.BIN",0,data,66049u));payload(v,"/LIMIT.BIN",data,66049u);
+        clean(v);unmount(&d,v);v=mount(&h);payload(v,"/LIMIT.BIN",data,66049u);unmount(&d,v);
+        free(data);free(d.bytes);
+    }
+    puts("PASS: extended FAT16 64 KiB allocation and non-destructive geometry rejection");
 }
 
 /* DOS mode must reject incompatible names before writes, including
