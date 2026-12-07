@@ -41,8 +41,8 @@ The target installation is `/System/Filesystems/FAT16.so` and `/System/Resources
 
 ## 7. Technical references and provenance
 
-- [Provider implementation](native/filesystems/fat/portable/fatfs_module.c)
-- [Native design or source provenance](native/filesystems/fat/DESIGN.md)
+- [Provider implementation](native/filesystems/fat16/portable/fat16_portable_module.c)
+- [Native design or source provenance](native/filesystems/fat16/DESIGN.md)
 - [Migration and source history](MIGRATION-PROVENANCE.md)
 - [Original-format reference source](docs/FAT16.pdfstreams) and [PDF](docs/FAT16.pdf)
 - [Project philosophy](docs/PHILOSOPHY.md)

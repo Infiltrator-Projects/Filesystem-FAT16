@@ -2,7 +2,7 @@
 /* Public ABI alias for the independent FAT12.so drop-in. */
 #ifndef INFILTRATOR_FAT12_MODULE_H
 #define INFILTRATOR_FAT12_MODULE_H
-#include "classic_fat_module.h"
+#include "fat16_classic_module.h"
 #define IFS_FAT12_ABI_VERSION IFS_CLASSIC_FAT_ABI_VERSION
 #define IFS_FAT12_CAP_PROBE IFS_CLASSIC_FAT_CAP_PROBE
 #define IFS_FAT12_CAP_ROOT_83 IFS_CLASSIC_FAT_CAP_ROOT_83
