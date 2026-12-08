@@ -15,7 +15,7 @@
 extern DWORD ifs_fatfs_native_next_cluster(FIL *file, DWORD cluster);
 #include <string.h>
 #include <stdatomic.h>
-#include "fat16_journal.h"
+#include "fat16_metadata.h"
 
 /* The native engine has one active image and shared scratch/IO state.
  * Enforce exclusion inside the V2 provider, not merely in its callers.
@@ -579,7 +579,7 @@ static int format_mark_bad(const IfsFsHostRuntimeV2 *h,const uint8_t *bad,uint32
             if(!(bad[n/8u]&(1u<<(n%8u))))continue;
             uint32_t c=n+2u;
             if(c*2u+2u>span){rc=IFS_FS_CORRUPT;goto done;}
-            fj_p16(table+c*2u,0xfff7u);
+            fat16_meta_p16(table+c*2u,0xfff7u);
         }
         rc=ifs_fs_host_write_bytes_v2(h,at,table,span);if(rc!=IFS_FS_OK)break;
         if(h->flush(h->context)){rc=IFS_FS_IO_ERROR;break;}
@@ -981,7 +981,7 @@ static int common_format(const IfsFsHostRuntimeV2 *host, uint32_t variant,
     IfsFatV2ProbeIo probe_io={host,IFS_FS_OK};
     IfsClassicFatIo input={common_probe_read,&probe_io,host->volume_bytes};
     if(ifs_classic_fat_probe(&input,&geometry)!=0)return IFS_FS_CORRUPT;
-    return fj_validate_native_format(host,&geometry);
+    return fat16_meta_validate_native_format(host,&geometry);
 }
 static int guarded_common_format(const IfsFsHostRuntimeV2 *host, uint32_t variant,
                          const char *volume_label, uint32_t flags)
@@ -999,9 +999,8 @@ static struct {
     uintptr_t active_handle;
     int mounted;
     int header_quarantine,repair_scope;
-    int journal_present,mutation_fault,status_active;
+    int mutation_fault,status_active;
     IfsClassicFatVolume status_geometry;
-    uint64_t mount_recovered;
     void *reloc_plan;
     uintptr_t reloc_token;
 } common_session;
@@ -1129,7 +1128,7 @@ static int primary_header_status(const IfsFsHostRuntimeV2 *h,const IfsClassicFat
     uint8_t boot[512],raw[4];
     int rc=ifs_fs_host_read_bytes_v2(h,0,boot,sizeof boot);if(rc!=IFS_FS_OK)return rc;
     rc=ifs_fs_host_read_bytes_v2(h,g->fat_offset,raw,sizeof raw);if(rc!=IFS_FS_OK)return rc;
-    *bad=raw[0]!=boot[21] || raw[1]!=0xffu || (fj_u16(raw+2)|0xc000u)<0xfff8u;
+    *bad=raw[0]!=boot[21] || raw[1]!=0xffu || (fat16_meta_u16(raw+2)|0xc000u)<0xfff8u;
     return IFS_FS_OK;
 }
 static int common_mount(const IfsFsHostRuntimeV2 *host, void **context,
@@ -1152,9 +1151,6 @@ static int common_mount(const IfsFsHostRuntimeV2 *host, void **context,
     if (ifs_classic_fat_probe(&input,&geometry)!=0)
         return probe_io.error==IFS_FS_OK?IFS_FS_NOT_FOUND:probe_io.error;
     int cp_rc=common_select_codepage(host,NULL);if(cp_rc!=IFS_FS_OK)return cp_rc;
-    int journal_present=0;uint64_t recovered=0u;
-    int journal_rc=fj_mount(host,&geometry,&journal_present,&recovered);
-    if(journal_rc!=IFS_FS_OK)return journal_rc;
     int bad=0,header_rc=primary_header_status(host,&geometry,&bad);
     if(header_rc!=IFS_FS_OK)return header_rc;
     common_session.header_quarantine=bad;common_session.repair_scope=0;
@@ -1199,8 +1195,6 @@ static int common_mount(const IfsFsHostRuntimeV2 *host, void **context,
     }
     common_session.active_handle=++common_session.serial;
     common_session.mounted=1;
-    common_session.journal_present=journal_present;
-    common_session.mount_recovered=recovered;
     common_session.mutation_fault=0;
     info->variant=16u;
     info->max_name_bytes=765u; /* FAT LFN: 255 UTF-16 units, max 3 UTF-8 bytes each. */
@@ -1255,8 +1249,7 @@ static int common_unmount(void *context)
     }
     common_session.status_active=0;
     common_session.mounted=0;common_session.active_handle=0u;
-    common_session.mutation_fault=0;common_session.journal_present=0;
-    common_session.mount_recovered=0u;
+    common_session.mutation_fault=0;
     return fault?IFS_FS_IO_ERROR:IFS_FS_OK;
 }
 static int guarded_common_unmount(void *context)
