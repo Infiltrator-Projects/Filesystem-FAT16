@@ -76,7 +76,8 @@ def compile_module(module, flags, training=False):
     for directory in INCLUDES:
         args += ["-I", directory]
     if not training:
-        args += ["-nostdlib"]
+        args += ["-nostdlib", "-mgeneral-regs-only", "-fcf-protection=none",
+                 "-Wl,-z,nopack-relative-relocs,-z,max-page-size=4096"]
     args += ["-shared", "-Wl,-Bsymbolic", "-Wl,-z,defs", "-Wl,-z,relro", "-Wl,-z,noexecstack",
              "-Wl,-z,now", "-o", module, *SOURCES]
     args += ["-Wl,--version-script=" + str(ROOT / "standalone/v2-only.map")]
