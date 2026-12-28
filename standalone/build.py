@@ -174,8 +174,13 @@ def install_deps():
         run([*apt, "install", "-y", "--no-install-recommends", *packages])
 
 def dependencies(module):
+    """Reject external imports in either build profile before packaging."""
     inspect(module)
-    return "libc6"
+    dynamic = subprocess.check_output(["readelf", "-dW", str(module)], text=True)
+    imports = subprocess.check_output(["nm", "-D", "--undefined-only", str(module)], text=True)
+    if "(NEEDED)" in dynamic or imports.strip():
+        raise RuntimeError(f"External runtime dependencies in {module}")
+    return ""
 
 def prepare_release_source():
     run(["bash", ROOT / "standalone/prepare-common.sh"])
