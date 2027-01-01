@@ -25,11 +25,13 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends poppler-utils
           cmp docs/FAT16.pdf preview/Filesystem-FAT16.pdf
-          pdfinfo docs/FAT16.pdf | grep -E '^Pages:[[:space:]]+13$'
+          pdfinfo docs/FAT16.pdf | grep -E '^Pages:[[:space:]]+43$'
           pdftotext docs/FAT16.pdf build/manual.txt
           grep -F "Version $(cat VERSION)" build/manual.txt
-          pdftoppm -f 13 -l 13 -r 100 -png docs/FAT16.pdf build/manual
-          test -s build/manual-13.png
+          pdfdetach -save 1 -o build/workshop.zip docs/FAT16.pdf
+          echo "57a303ebf9312f7dc9de756d441fe1f05e2cdc43d10a3c7ced3eb3df3c12876a  build/workshop.zip" | sha256sum -c -
+          pdftoppm -f 43 -l 43 -r 100 -png docs/FAT16.pdf build/manual
+          test -s build/manual-43.png
       - name: Fresh independent model, namespace resources, concurrent and exchange qualification
         run: make qualify-new stress-new concurrent-new exchange-new
       - name: Compare namespace resources against the exact starting provider
