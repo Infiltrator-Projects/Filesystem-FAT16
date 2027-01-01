@@ -162,11 +162,11 @@ PDF = Path("docs/FAT16.pdf")
 
 def install_deps():
     # Resolve only build-time tools; installed .so and PDF have no Python dependency.
-    packages = ("build-essential", "binutils", "python3", "dpkg-dev", "cmake")
+    packages = ("build-essential", "binutils", "python3", "dpkg-dev")
     missing = [p for p in packages if subprocess.run(
         ["dpkg-query", "-W", "-f=$" + "{Status}", p],
         capture_output=True, text=True).stdout.strip() != "install ok installed"]
-    tools = ("cc", "readelf", "dpkg-deb", "dpkg-query", "cmake", "objcopy")
+    tools = ("cc", "readelf", "dpkg-deb", "dpkg-query", "objcopy")
     missing.extend(cmd for cmd in tools if __import__("shutil").which(cmd) is None)
     if missing:
         raise SystemExit("Missing build prerequisites  " + ", ".join(dict.fromkeys(missing)))
