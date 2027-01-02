@@ -1929,18 +1929,46 @@ static const IfsFsDeletedRecoveryOpsV2 common_volume={
     .deleted_abi=IFS_FS_GROUP_ABI_V2,.next=guarded_du_next,.restore=guarded_du_restore
 };
 /* Every advertised operation executes in the one source-owned FAT16 engine. */
-static const IfsFsCoreOpsV2 common_core={
-    .header={IFS_FS_GROUP_ABI_V2,sizeof(IfsFsCoreOpsV2),
-             IFS_FS_GROUP_CORE,0u,
-             IFS_FS_CORE_PROBE|IFS_FS_CORE_MOUNT|IFS_FS_CORE_STAT|
-             IFS_FS_CORE_LIST|IFS_FS_CORE_READ|IFS_FS_CORE_WRITE|
-             IFS_FS_CORE_CREATE|IFS_FS_CORE_REMOVE|IFS_FS_CORE_RENAME|
-             IFS_FS_CORE_TRUNCATE},
-    .probe=guarded_common_probe, .mount=guarded_common_mount, .unmount=guarded_common_unmount,
-    .stat=guarded_common_stat, .directory_entry=guarded_common_directory_entry,
-    .read=guarded_common_file_read, .write=guarded_common_file_write,
-    .create=guarded_common_create, .remove=guarded_common_remove,
-    .rename=guarded_common_rename, .truncate=guarded_common_truncate
+#include "filesystem_identity_v2.h"
+
+/* The data cluster count determines the width. A printable FAT label is not
+ * evidence. */
+static int identify_format_v2(const IfsFsHostRuntimeV2 *h)
+{
+    uint8_t b[512];
+    int rc = ifs_id_read(h, 0u, b, sizeof b);
+    if (rc) return rc;
+    if (b[510] != 0x55 || b[511] != 0xaa || (b[21] != 0xf0 && b[21] < 0xf8) ||
+        ifs_id_bytes(b+3, "NTFS    ", 8) || ifs_id_bytes(b+3, "EXFAT   ", 8))
+        return IFS_FS_NOT_FOUND;
+    const uint32_t bytes = ifs_id_le16(b+11), sectors = b[13], reserved = ifs_id_le16(b+14);
+    const uint32_t copies = b[16], roots = ifs_id_le16(b+17), small_fat = ifs_id_le16(b+22);
+    if (bytes < 512 || bytes > 4096 || (bytes & (bytes-1)) || !sectors ||
+        (sectors & (sectors-1)) || !reserved || !copies) return IFS_FS_NOT_FOUND;
+    const uint64_t total = ifs_id_le16(b+19) ? ifs_id_le16(b+19) : ifs_id_le32(b+32);
+    const uint64_t fat = small_fat ? small_fat : ifs_id_le32(b+36);
+    const uint64_t meta = reserved + copies * fat + (roots*32u + bytes-1u)/bytes;
+    if (!fat || total <= meta) return IFS_FS_NOT_FOUND;
+    const uint64_t clusters = (total - meta) / sectors;
+    if (!clusters) return IFS_FS_NOT_FOUND;
+    return roots && small_fat && clusters >= 4085u && clusters < 65525u ? IFS_FS_OK : IFS_FS_NOT_FOUND;
+}
+
+static const IfsFsIdentityCoreV2 common_core={
+    {
+        .header={IFS_FS_GROUP_ABI_V2,sizeof(IfsFsIdentityCoreV2),
+                 IFS_FS_GROUP_CORE,0u,
+                 IFS_FS_CORE_PROBE|IFS_FS_CORE_MOUNT|IFS_FS_CORE_STAT|
+                 IFS_FS_CORE_LIST|IFS_FS_CORE_READ|IFS_FS_CORE_WRITE|
+                 IFS_FS_CORE_CREATE|IFS_FS_CORE_REMOVE|IFS_FS_CORE_RENAME|
+                 IFS_FS_CORE_TRUNCATE},
+        .probe=guarded_common_probe, .mount=guarded_common_mount, .unmount=guarded_common_unmount,
+        .stat=guarded_common_stat, .directory_entry=guarded_common_directory_entry,
+        .read=guarded_common_file_read, .write=guarded_common_file_write,
+        .create=guarded_common_create, .remove=guarded_common_remove,
+        .rename=guarded_common_rename, .truncate=guarded_common_truncate
+    },
+    IFS_FS_IDENTITY_TAG_V2, identify_format_v2
 };
 #define IFS_FAT_EOC_MIN 0xfff8u
 #define IFS_FAT_EOC_MAX 0xffffu
@@ -2551,7 +2579,7 @@ static const IfsFsGroupHeaderV2 *common_query(
         return NULL;
     if(group_id==IFS_FS_GROUP_HANDLES)return &fat_handles_ops.handles.header;
     if(group_id==IFS_FS_GROUP_METADATA) return &fat_metadata_ops.header;
-    if(group_id==IFS_FS_GROUP_CORE)return &common_core.header;
+    if(group_id==IFS_FS_GROUP_CORE)return &common_core.base.header;
     if(group_id==IFS_FS_GROUP_VOLUME)return &common_volume.inodes.names.identity.media.volume.header;
     if(group_id==IFS_FS_GROUP_DEFRAG)return &common_defrag.header;
     if(group_id==IFS_FS_GROUP_ALLOCATION)return &common_allocation.header;
